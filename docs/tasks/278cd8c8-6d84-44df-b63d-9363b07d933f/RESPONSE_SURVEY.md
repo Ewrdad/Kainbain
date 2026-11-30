@@ -157,3 +157,39 @@
   "answers": {}
 }
 ```
+
+## Round-2 analyst note (2026-11-30, docs-only stage re-run)
+
+Collection of rq1–rq11 was attempted via the session's structured user-input
+tool; the platform returned `{"status":"cancelled","reason":"KainBain has no
+interactive user-input UI yet"}` — answers are **unobtainable in this stage**,
+so `"answers": {}` above is honest, not an omission. No answers are fabricated
+here.
+
+To unblock the peer-review gates without user answers, `RESPONSE.md` was
+revised (round-2 addendum) to be **decision-proof**:
+
+- **rq2 (fetch consent):** S1 now specifies both tracks — Track A (best-effort
+  `git fetch origin` in the review path) and Track B (strictly no fetch in the
+  prod checkout: `ls-remote` divergence detection + diff computed in an
+  ephemeral clone, or an explicit "remote ahead" state). Either answer maps to
+  a specified track; no rework needed.
+- **rq6 (S0 prod permission):** S0 is split into S0-local (no permission
+  needed — already executed, results in `PROD_VERIFICATION_RESULTS.md`) and
+  S0-prod (ticket exists but carries a `needs-human-approval` gate; it blocks
+  prod rollout decisions only, not ticket creation or coding of S1–S5).
+- **rq7 (S1–S5 approval):** all six items are drafted as tickets in
+  `TICKETS.md`; approval happens at ticket/human review, which is the
+  normal approval vehicle now that no survey UI exists. Recommended scope
+  (S1+S2 primary, S3/S5 optional, S4 after S1) is marked per ticket.
+- **rq3/rq4/rq10 (base behaviour, custom destinations):** S2 is unconditional
+  — it uses the intended base and warns on fallback regardless of whether
+  custom bases exist; rq10 only affects S2's priority, not its design.
+- **rq8 (sequencing):** sequence is stated in `RESPONSE.md` §4 and per ticket;
+  the human reviewer can reorder at ticket review without invalidating scope.
+- **rq1/rq5/rq9/rq11 (direction, docs-hint, preserved diffs, keep-as-is):**
+  each maps to an independent ticket (S3, S4) that can be dropped without
+  affecting S1/S2; "keep as is" answers just close the corresponding ticket.
+
+Net: **no survey answer can force major rework** — every branch is specified,
+and deselection closes tickets rather than rewriting them.

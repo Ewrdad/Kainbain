@@ -10,6 +10,34 @@ changed in this stage.
 review pipeline in this repo (all file:line references below were re-verified
 against the code in this branch).
 
+### Round-2 addendum (2026-11-30) — decision-proofing after peer-review FAIL
+
+The peer review passed criteria 1–2 (bug source, solution correctness) but
+failed 3–4 because `RESPONSE_SURVEY.md` has `"answers": {}`. Answer collection
+was re-attempted in this stage via the structured user-input tool; the
+platform returned "KainBain has no interactive user-input UI yet", so survey
+answers are **unobtainable** and are not fabricated. Instead, this revision
+removes the gating so tickets can be created and reviewed by a human now:
+
+- **S1** now specifies **both** fetch-consent branches (Track A: best-effort
+  fetch; Track B: strictly no fetch in the prod checkout — `ls-remote`
+  detection + ephemeral-clone diff). Either rq2 answer maps to a specified
+  track.
+- **S0** is split into **S0-local** (no permission needed, already executed —
+  results in `PROD_VERIFICATION_RESULTS.md`) and **S0-prod** (read-only prod
+  checks; ticket carries a `needs-human-approval` gate and blocks only rollout
+  decisions, not ticket creation or coding).
+- **S2** is unconditional (intended base + fallback warning) — rq10 affects
+  priority only, not design.
+- All six items are drafted as copy-paste tickets in `TICKETS.md`; rq7
+  approval happens at ticket/human review. Dropping any ticket (rq1/rq5/rq9/
+  rq11 "keep as is") closes scope without rewriting the rest.
+- Also recorded: `syncBranchWithUpstream` **merges** when the branch is
+  checked out (`api/git/merge.js`, `current === branch` path calls
+  `mergeBranch`), so S1 must never call it blindly from the review path — the
+  module contract is "never checks out or mutates refs to compute a diff"
+  (`api/reviewAssembly.js` header). Both S1 tracks respect this (see S1).
+
 ---
 
 ## 1. What the bug is (confirmed reading of the evidence)
@@ -109,20 +137,29 @@ S1 and S4 touch the same file (`api/reviewAssembly.js`) and must be sequenced.
 
 ### S0 — Confirm which causes fire on real affected MRs (verification gate)
 
-- **Goal:** run the §2b read-only checks on 2–3 blank-review MRs across the
-  affected projects; record per-MR: payload shape, local vs `ls-remote` task
-  ref, effective base (`task.baseBranch` / workflow `baseBranch` / repo
-  default), local vs remote base ref, preserve flag + baseline SHA
-  resolvability.
-- **Files:** none (uses `PROD_VERIFICATION.md`). **Permission:** required,
-  read-only only.
-- **Done when:** the §2b decision tree maps each sampled MR to a cause, and
-  the result is appended to `PROD_VERIFICATION.md` (or a new
-  `PROD_VERIFICATION_RESULTS.md` in this folder). Expected outcome per the
-  evidence: cause 1 on runner-executed MRs; cause 3 on docs-only MRs; cause
-  2b/2a if any pipeline has a custom destination.
+Split into two tickets so the permission-gated half cannot block anything else.
+
+- **S0-local (no permission needed — DONE in this stage):** the §2a
+  temp-repo git-mechanics repro was executed and produced the exact screenshot
+  signature (`files: []`, `aheadBy: 0`, `↑0 ↓0` pre-fetch; `A src.js`,
+  `aheadBy: 1` post-fetch). Results are recorded in
+  `PROD_VERIFICATION_RESULTS.md`. No further work; this ticket is closed by
+  the existence of that file.
+- **S0-prod (PERMISSION REQUIRED, read-only):** run the §2b checks on 2–3
+  blank-review MRs across the affected projects; record per-MR: payload shape,
+  local vs `ls-remote` task ref, effective base (`task.baseBranch` / workflow
+  `baseBranch` / repo default), local vs remote base ref, preserve flag +
+  baseline SHA resolvability.
+- **Files:** none (uses `PROD_VERIFICATION.md`; results go in
+  `PROD_VERIFICATION_RESULTS.md`). Expected outcome per the evidence: cause 1
+  on runner-executed MRs; cause 3 on docs-only MRs; cause 2b/2a if any
+  pipeline has a custom destination.
+- **Done when:** the §2b decision tree maps each sampled MR to a cause and the
+  result is appended to `PROD_VERIFICATION_RESULTS.md`.
 - **Parallel:** yes — pure investigation, no code. **Blocks:** prod rollout of
-  S1/S2 (confirm scope first), but not their implementation.
+  S1/S2 (confirm scope first), but not their implementation or ticket creation.
+  The S0-prod ticket carries a `needs-human-approval` label and must not be
+  executed until a human grants it.
 
 ### S1 — Make the review path remote-aware (fixes cause 1; primary fix)
 
@@ -136,27 +173,48 @@ S1 and S4 touch the same file (`api/reviewAssembly.js`) and must be sequenced.
   ref when the branch is **not** checked out, and never throws.
 - **Design constraint (important for review):** the shared worktree may be on
   another task's branch (the screenshot's `UNCOMMITTED CHANGES ELSEWHERE`
-  badge) and the D2 snapshot-commit logic must stay local-only. Therefore the
-  preferred fix is **read-only w.r.t. local refs and the working tree**:
-  best-effort `git fetch origin` (updates remote-tracking refs only), then
-  resolve `head = origin/<taskBranch>` and use it as the diff head whenever it
-  is ahead of (or diverged from) the local `refs/heads/<taskBranch>`; keep the
-  local ref for `headSha` anchoring or record both. Only if that is rejected,
-  the alternative is calling `syncTaskBranchToRemoteBestEffort` from the
-  human-checkpoint entry (`api/flow/execution/executeStage.js:400` →
-  `ensureTaskBranchRef`), mirroring what `ensureTaskBranch` already does at
-  `:604` — but note that mutates the local ref, so the review route should
-  still not assume it ran.
+  badge), the D2 snapshot-commit logic must stay local-only, and the module
+  contract is "never checks out or mutates refs to compute a diff"
+  (`api/reviewAssembly.js` header). **Do NOT call `syncBranchWithUpstream`
+  blindly from the review path:** when the task branch is checked out it runs
+  `mergeBranch` (working-tree mutation / merge commits). The checkpoint-entry
+  alternative (calling `syncTaskBranchToRemoteBestEffort` from
+  `api/flow/execution/executeStage.js:400` → `ensureTaskBranchRef`, mirroring
+  `ensureTaskBranch` at `:604`) stays valid but mutates the local ref, so the
+  review route must still not assume it ran.
+- **Track A — best-effort fetch (needs rq2 "fetch OK"; RECOMMENDED):**
+  `git fetch origin` (updates remote-tracking refs only — document this as a
+  deliberate, minimal exception to the no-mutation contract), then resolve
+  `head = origin/<taskBranch>` and use it as the diff head whenever it is
+  ahead of (or diverged from) the local `refs/heads/<taskBranch>`; keep the
+  local ref for `headSha` anchoring or record both. Never fast-forward local
+  `refs/heads/`, never merge, never touch the working tree.
+- **Track B — strictly no fetch in the prod checkout (if rq2 is
+  "read-only/ls-remote only"):** (1) run `git ls-remote origin
+  refs/heads/<taskBranch>` and compare with the local ref; when they differ,
+  compute the diff section in an **ephemeral clone** (`git clone --shared` /
+  `--bare` of the local repo into `os.tmpdir()`, fetch `origin` *there*,
+  diff, delete) so the prod checkout's refs are untouched; (2) if even that
+  is rejected, return the local diff plus an explicit payload field (e.g.
+  `remoteAhead: true`, `remoteSha`) and a `reason` such as "task branch has
+  commits on origin not visible locally" so the UI explains the blank view
+  instead of claiming the agent did nothing. Track B step 1 fully fixes the
+  blank view with zero prod-checkout mutation; step 2 is detect-and-explain
+  only.
 - **Tests (TDD first):** the example in `GUIDE-cause1-stale-local-refs-no-fetch.md`
   → new `api/reviewAssembly.staleRefs.integration.test.js`: bare origin +
   backend clone + runner clone; assert that after the fix
   `review.files` contains `src.js` and `aheadBy === 1` even though the local
-  ref is at the base tip. Run existing `api/reviewAssembly.integration.test.js`
-  to catch regressions (esp. the D2 snapshot and preserved-diff tests).
-- **Confirm fixed:** (local) the new integration test passes and the
+  ref is at the base tip (Track A). For Track B add: local prod-checkout refs
+  byte-identical before/after (`git for-each-ref` snapshot), diff still shows
+  `src.js` via the ephemeral clone; plus a Track-B-step-2 case asserting
+  `remoteAhead: true` + explanatory `reason` when the clone step is disabled.
+  Run existing `api/reviewAssembly.integration.test.js` to catch regressions
+  (esp. the D2 snapshot and preserved-diff tests).
+- **Confirm fixed:** (local) the new integration test(s) pass and the
   pre-fix assertion (`files: []`, `aheadBy: 0`) now fails; (prod, read-only
-  before/after with permission) the §2b payload for an affected MR shows
-  `files` populated and `aheadBy > 0` while `ls-remote` is unchanged.
+  before/after with permission via S0-prod) the §2b payload for an affected MR
+  shows `files` populated and `aheadBy > 0` while `ls-remote` is unchanged.
 - **Parallel:** yes with S2, S3, S5. **Blocks:** S4 (same file — sequence after
   S1) and the prod rollout decision (wait for S0).
 
@@ -240,18 +298,21 @@ S1 and S4 touch the same file (`api/reviewAssembly.js`) and must be sequenced.
 ## 4. Blocking order / parallelism summary
 
 ```text
-S0 (prod read-only confirmation, PERMISSION REQUIRED) ── gates prod rollout only
-S1 (review path remote-aware; api/reviewAssembly.js) ──┐
+S0-local (temp-repo repro; DONE, see PROD_VERIFICATION_RESULTS.md)
+S0-prod (prod read-only confirmation, PERMISSION REQUIRED) ── gates prod rollout only
+S1 (review path remote-aware, Track A or B; api/reviewAssembly.js) ──────┐
 S2 (base/destination resolution; reviewAssembly.js + taskBaseBranch.js) ─┼─ can be
 S3 (frontend hidden-task-files hint; TaskReviewPage.jsx) ────────────────┤  coded in
 S5 (frontend payload test; new test file) ───────────────────────────────┘  parallel
 S4 (preserved baseline hardening; api/reviewAssembly.js) — AFTER S1 (same file)
 ```
 
-- **Recommended sequence:** S0 first (with permission) to size the blast
-  radius → S1 + S2 + S3 + S5 in parallel code stages → S4 after S1 → prod
-  verification per §2b on the same MRs sampled in S0 (payload must flip from
-  `files: [] / aheadBy: 0` to populated, with `ls-remote` unchanged).
+- **Recommended sequence:** S0-local is done → S1 + S2 + S3 + S5 in parallel
+  code stages (human picks Track A or B for S1 at ticket review) → S4 after
+  S1 → S0-prod (once a human grants permission) on the same MRs, before/after
+  prod rollout (payload must flip from `files: [] / aheadBy: 0` to populated,
+  with `ls-remote` unchanged). Ticket drafts for all six items are in
+  `TICKETS.md`.
 - **Safety notes for prod rollout:** any fetch in the backend checkout mutates
   remote-tracking refs (and S1's preferred design additionally reads
   `origin/<branch>` without moving local refs). `syncBranchWithUpstream`
