@@ -383,6 +383,55 @@ code details — just the user-visible behavior each change would introduce.
       "showIf": null
     }
   ],
-  "answers": {}
+  "answers": {
+    "r2q1": {
+      "selected": [
+        "Yes — review pages should show the agent's actual commits (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q2": {
+      "selected": [
+        "Variant A — a best-effort fetch on review load is fine (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q3": {
+      "selected": [
+        "Yes — show the pipeline's real destination and warn on fallback (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q4": {
+      "selected": [
+        "Yes — specific explanations are clearer (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q5": {
+      "selected": [
+        "Show the hidden-files hint only (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q6": {
+      "selected": [
+        "No concern — proceed (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q7": {
+      "selected": [
+        "All of the above (Recommended)"
+      ],
+      "notes": ""
+    },
+    "r2q8": {
+      "selected": [
+        "Yes — read-only live checks are permitted"
+      ],
+      "notes": ""
+    }
+  }
 }
 ```
