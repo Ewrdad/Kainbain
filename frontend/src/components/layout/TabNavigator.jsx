@@ -32,9 +32,9 @@ const TABS = [
     label: 'Settings',
     icon: '⚙️',
     keyHint: '3',
-    desc: 'Project configuration, named workflow manager, and skills customization.',
+    desc: 'Project configuration (including the separate docs repo — stealth mode), named workflow manager, and skills customization.',
     behindTheScenes:
-      'Persists configurations to ~/.kainbain/ and manages automated health-gated deploys.',
+      'Persists configurations to ~/.kainbain/ and manages automated health-gated deploys. The separate docs repo (stealth mode) lives here under Files & Repos.',
   },
   {
     id: 'retrospective',

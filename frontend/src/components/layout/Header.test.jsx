@@ -917,3 +917,57 @@ test('onboarding empty-state events open the create and adopt dialogs', () => {
   fireEvent(window, new window.CustomEvent('kainbain:open-adopt-project'));
   expect(screen.getByText('Add Existing Project')).toBeInTheDocument();
 });
+
+// Persistent header docs-repo pill (Cant see settings in the Ui): the main
+// board showed zero mention of the setting, so the header carries an
+// always-visible Docs On/Off pointer that deep-links to Files & Repos.
+test('header shows the Docs Off pill when the project has no docs repo and jumps to Files & Repos', () => {
+  const setView = vi.fn();
+  renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: null },
+    ],
+    activeProjectId: 'proj-1',
+    setView,
+  });
+  const pill = screen.getByTestId('header-docs-repo-pill');
+  expect(pill).toBeInTheDocument();
+  expect(pill).toBeVisible();
+  expect(pill).toHaveAttribute('data-state', 'off');
+  expect(pill).toHaveTextContent(/Docs Off/);
+  expect(pill.getAttribute('aria-label')).toMatch(/Separate Docs Repository: Off/);
+  fireEvent.click(pill);
+  expect(setView).toHaveBeenCalledWith('settings', { section: 'files-repos' });
+});
+
+test('header shows the Docs On pill when the project has a docs repo', () => {
+  renderWithKainBain(<Header />, {
+    projects: [
+      {
+        id: 'proj-1',
+        name: 'Project Alpha',
+        slug: 'project-alpha',
+        docsRepo: { url: 'git@github.com:me/docs.git' },
+      },
+    ],
+    activeProjectId: 'proj-1',
+  });
+  const pill = screen.getByTestId('header-docs-repo-pill');
+  expect(pill).toHaveAttribute('data-state', 'on');
+  expect(pill).toHaveTextContent(/Docs On/);
+});
+
+test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {
+  renderWithKainBain(<Header />, { projects: [], activeProjectId: null });
+  expect(screen.queryByTestId('header-docs-repo-pill')).not.toBeInTheDocument();
+});
+
+test('header Docs pill survives a malformed docsRepo record as Off', () => {
+  renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: { url: 42 } },
+    ],
+    activeProjectId: 'proj-1',
+  });
+  expect(screen.getByTestId('header-docs-repo-pill')).toHaveAttribute('data-state', 'off');
+});

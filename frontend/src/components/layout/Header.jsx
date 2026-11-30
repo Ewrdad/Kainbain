@@ -508,6 +508,15 @@ export function Header() {
     repoUrlText ||
     (gitUrlText.includes('://') && activeProject.hasUpstreamRepo !== false),
   );
+  // Separate docs repo (stealth mode) status for the persistent header pill:
+  // string-safe so a malformed docsRepo record reads as Off, never a throw.
+  // The pill is the always-visible pointer on the main board (Cant see
+  // settings in the Ui): without it the Orchestrator view — where the user
+  // lands after creating a project — showed zero mention of the setting.
+  const hasDocsRepo = Boolean(
+    typeof activeProject?.docsRepo?.url === 'string' &&
+      activeProject.docsRepo.url.trim() !== '',
+  );
   // The app link (~180px labeled) is the widest optional control: when it is
   // present the xl row reserves room for it by deferring the PROJECT label,
   // the wide project name, and the passive build badge to 2xl (task 66ad153f
@@ -678,6 +687,46 @@ export function Header() {
           <div className="flex items-center shrink-0">
             <TabNavigator />
           </div>
+
+          {/* Separate docs repo (stealth mode) status pill: persistent on
+              every view (except monitor/system-settings which hide the
+              header) so the setting is discoverable from the main board,
+              not just by opening a dialog or digging into Settings. Label
+              stays visible at every width (Row B scrolls on phones) so a
+              narrow window never sees icon-only mystery chrome — the
+              Cant see settings in the Ui complaint. Clicking deep-links to
+              Project Settings → Files & Repos where the fields live. */}
+          {activeProjectId && (
+            <InfoTooltip
+              title="Separate Docs Repository (stealth mode)"
+              description={
+                hasDocsRepo
+                  ? 'On — KainBain docs and state live in the separate docs repo. Click to open Project Settings → Files & Repos.'
+                  : 'Off — KainBain docs and state live in the main repo. Click to open Project Settings → Files & Repos and set the docs-repo URL to keep them in a private repo instead.'
+              }
+              behindTheScenes="One docs repo per project; the backend provisions a sibling checkout and syncs kb/<taskId> branches across both repos."
+              position="bottom"
+              className="shrink-0"
+            >
+              <button
+                type="button"
+                data-testid="header-docs-repo-pill"
+                data-state={hasDocsRepo ? 'on' : 'off'}
+                aria-label={`Separate Docs Repository: ${hasDocsRepo ? 'On' : 'Off'} — open Files and Repos`}
+                onClick={() => setView?.('settings', { section: 'files-repos' })}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-sm border text-xs font-mono cursor-pointer transition-colors shrink-0 ${
+                  hasDocsRepo
+                    ? 'bg-primary/15 border-primary/60 text-primary hover:bg-primary/25'
+                    : 'bg-surface-container hover:bg-surface-container-high border-border-standard text-text-muted hover:text-on-surface'
+                }`}
+              >
+                <span className="shrink-0" aria-hidden="true">
+                  📚
+                </span>
+                <span className="whitespace-nowrap">Docs {hasDocsRepo ? 'On' : 'Off'}</span>
+              </button>
+            </InfoTooltip>
+          )}
 
           {/* Git remote link button (#24, #32)
               Icon-only below 2xl (the label waits for 2xl: with an app link
