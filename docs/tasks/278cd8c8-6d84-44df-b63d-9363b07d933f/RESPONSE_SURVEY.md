@@ -154,7 +154,78 @@
       "showIf": null
     }
   ],
-  "answers": {}
+  "answers": {
+    "rq1": {
+      "selected": [
+        "Yes — make Files Changed and ↑/↓ reflect the commits the agent actually pushed (Recommended)"
+      ],
+      "notes": ""
+    },
+    "rq2": {
+      "selected": [
+        "Yes, fetching on review loads is fine (Recommended)"
+      ],
+      "notes": ""
+    },
+    "rq3": {
+      "selected": [
+        "Yes — show the pipeline's intended base and warn on fallback (Recommended)"
+      ],
+      "notes": ""
+    },
+    "rq4": {
+      "selected": [
+        "Yes, an explicit explanation is clearer (Recommended)"
+      ],
+      "notes": ""
+    },
+    "rq5": {
+      "selected": [
+        "Show the hidden-count hint only (Recommended)"
+      ],
+      "notes": ""
+    },
+    "rq6": {
+      "selected": [
+        "No — local reproduction only, do not touch prod at all"
+      ],
+      "notes": ""
+    },
+    "rq7": {
+      "selected": [
+        "S1 — make the review path remote-aware (primary fix for the blank view)",
+        "S2 — fix base/destination resolution and add the fallback warning",
+        "S3 — docs-only hidden-files hint in the review UI",
+        "S4 — harden preserved-diff reviews after merge"
+      ],
+      "notes": ""
+    },
+    "rq8": {
+      "selected": [
+        "Skip S0 and start coding S1/S2 immediately"
+      ],
+      "notes": ""
+    },
+    "rq9": {
+      "selected": [
+        "No concern, proceed (Recommended)"
+      ],
+      "notes": ""
+    },
+    "rq10": {
+      "selected": [
+        "Yes — some pipelines use a custom base branch"
+      ],
+      "notes": ""
+    },
+    "rq11": {
+      "selected": [
+        "The generic 'Nothing to review yet' empty-state text",
+        "Files Changed stays blank for docs-only stages"
+      ],
+      "notes": ""
+    }
+  }
 }
 ```
 
@@ -193,3 +264,125 @@ revised (round-2 addendum) to be **decision-proof**:
 
 Net: **no survey answer can force major rework** — every branch is specified,
 and deselection closes tickets rather than rewriting them.
+
+## Round 2
+
+High-level behavior check on the changes proposed in RESPONSE.md (S0–S5). No
+code details — just the user-visible behavior each change would introduce.
+
+```survey-json
+{
+  "round": 2,
+  "generatedAt": "2026-11-30T09:58:49.369Z",
+  "stage": "stage-1794586765305",
+  "questions": [
+    {
+      "id": "r2q1",
+      "type": "single",
+      "text": "The analysis in RESPONSE.md found why every review page is blank: the page builds its diff only from the server's local git state, so commits that agents push to the remote are invisible — hence an empty Files Changed tab and 0 ahead / 0 behind on every MR. The main proposed fix makes review pages show the agent's real pushed commits (Files Changed populated, correct ahead/behind counts). Is that the behavior you want on review pages?",
+      "options": [
+        "Yes — review pages should show the agent's actual commits (Recommended)",
+        "Yes, but only after read-only verification on the live MRs confirms the diagnosis",
+        "No — keep the current blank view",
+        "Not sure"
+      ],
+      "required": true,
+      "showIf": null
+    },
+    {
+      "id": "r2q2",
+      "type": "single",
+      "text": "To see the agent's commits, the server has to look at the remote when a review page is opened. Two variants are proposed: (A) a one-off 'git fetch' on review load — it only updates remote-tracking references and never touches local branches, checked-out files, or the working tree; or (B) strictly no fetch in the main checkout — the server compares via 'git ls-remote' and, if the remote is ahead, computes the diff in a temporary throwaway clone (falling back to a clear 'commits exist on the remote but are not visible locally' notice). Which variant are you happy with?",
+      "options": [
+        "Variant A — a best-effort fetch on review load is fine (Recommended)",
+        "Variant B — strictly no fetch in the main checkout",
+        "Either variant is fine",
+        "Neither — review pages must not touch the remote at all",
+        "Not sure"
+      ],
+      "required": true,
+      "showIf": null
+    },
+    {
+      "id": "r2q3",
+      "type": "single",
+      "text": "Some pipelines target a custom destination branch instead of the repo default (e.g. main) — the 'different pipeline destinations' suspicion. Today, if that destination is not present locally, the review silently diffs against the repo default instead. The proposed fix shows the pipeline's real destination in the review header (e.g. kb/<task> → develop) and displays a visible warning whenever a fallback to the default happens. Happy with that?",
+      "options": [
+        "Yes — show the pipeline's real destination and warn on fallback (Recommended)",
+        "No — always show the repo default (main) in the header, silently",
+        "Show the real destination, but never show a warning",
+        "Not sure"
+      ],
+      "required": true,
+      "showIf": null
+    },
+    {
+      "id": "r2q4",
+      "type": "single",
+      "text": "Today an empty review always shows the same message: 'Nothing to review yet — the agent has not modified any files.' The proposed change replaces that with specific explanations where applicable (e.g. 'this branch is already contained in its base branch', or 'commits exist on the remote but are not visible locally'). Do you want the more specific messages?",
+      "options": [
+        "Yes — specific explanations are clearer (Recommended)",
+        "No — keep the single generic message for all empty states",
+        "Not sure"
+      ],
+      "required": true,
+      "showIf": null
+    },
+    {
+      "id": "r2q5",
+      "type": "single",
+      "text": "For docs-only / no-code stages (plan, survey, report stages), the Files Changed tab is blank by design today — that content lives in the REPORTS tab, and the bare blank can look identical to the bug. The proposed change shows a hint such as 'N task files hidden from this view — see REPORTS' instead of a completely blank tab. Which do you prefer?",
+      "options": [
+        "Show the hidden-files hint only (Recommended)",
+        "Hint plus a toggle to reveal the hidden files inside Files Changed",
+        "Keep Files Changed completely blank for docs-only stages",
+        "Not sure"
+      ],
+      "required": true,
+      "showIf": null
+    },
+    {
+      "id": "r2q6",
+      "type": "single",
+      "text": "In projects that keep the review diff after a task is merged ('preserve review'), those post-merge review pages would get the same remote-aware fix, so they no longer go blank when the old baseline commits exist only on the remote. Any concern with that?",
+      "options": [
+        "No concern — proceed (Recommended)",
+        "Leave post-merge preserved review pages unchanged",
+        "Not sure"
+      ],
+      "required": false,
+      "showIf": null
+    },
+    {
+      "id": "r2q7",
+      "type": "multiple",
+      "text": "All proposed changes are confined to the review page and how its diff is computed — nothing else in the product changes behavior. Which of them should we actually implement?",
+      "options": [
+        "Show the agent's real commits in the review (core fix)",
+        "Correct base/destination display plus the fallback warning",
+        "Specific empty-state messages",
+        "Docs-only hidden-files hint",
+        "Post-merge preserved-review fix",
+        "All of the above (Recommended)",
+        "Only the core fix for now"
+      ],
+      "required": true,
+      "showIf": null
+    },
+    {
+      "id": "r2q8",
+      "type": "single",
+      "text": "Before rolling any of this out, may we run strictly read-only checks on 2–3 affected MRs in the live deployment (review API reads plus 'git ls-remote' / 'git rev-parse' — no fetch, no writes, no merges, no agent runs) to confirm which cause actually fires on each MR?",
+      "options": [
+        "Yes — read-only live checks are permitted",
+        "No — local reproduction only, never touch the live deployment",
+        "Only on a scratch/staging project, never the live one",
+        "Not sure"
+      ],
+      "required": false,
+      "showIf": null
+    }
+  ],
+  "answers": {}
+}
+```
