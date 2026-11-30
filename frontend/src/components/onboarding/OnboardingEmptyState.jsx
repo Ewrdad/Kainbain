@@ -8,9 +8,14 @@ import React, { useState } from 'react';
  *   (create, adopt, setup guide), and any git checkouts found on disk
  *   with one-click adoption. One-click adopt registers with no separate
  *   docs repo, so the list notes how to set one via the Adopt Existing…
- *   dialog instead (the only import path that offers it). Pure view over
- *   the `GET /onboarding` summary — a null summary (unreachable backend)
- *   still renders the static CTAs so the board is never blank.
+ *   dialog instead (the only import path that offers it). The separate
+ *   docs-repo option is also named on the first-run screen itself
+ *   (`onboarding-docs-repo-hint`, always visible — even with no
+ *   adoptable checkouts and even when the backend is unreachable) so a
+ *   first-run reviewer never has to open a dialog to learn it exists.
+ *   Pure view over the `GET /onboarding` summary — a null summary
+ *   (unreachable backend) still renders the static CTAs so the board is
+ *   never blank.
  * @example <OnboardingEmptyState summary={summary} onCreate={openCreate} onAdopt={openAdopt} onAdoptPath={adopt} onLearnMore={openDocs} />
  * @param {Object|null} [summary] - `GET /onboarding` payload (or null when unavailable).
  * @param {Function} [onCreate] - Opens the "Create New Project" dialog.
@@ -127,6 +132,15 @@ export function OnboardingEmptyState({
             Setup guide
           </button>
         </div>
+
+        <p
+          data-testid="onboarding-docs-repo-hint"
+          className="text-[11px] text-center text-text-muted"
+        >
+          Stealth mode? Both Create and Adopt Existing… offer a Separate Docs
+          Repository (optional) — keep KainBain docs/state in a private repo so
+          the main repo stays free of KainBain files.
+        </p>
 
         {adoptable.length > 0 && (
           <div className="space-y-2" data-testid="onboarding-adoptable-list">

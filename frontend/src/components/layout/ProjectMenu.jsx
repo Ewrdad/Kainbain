@@ -16,6 +16,9 @@ import { scrollIntoViewRespectingMotion } from '../../a11y/reducedMotion';
  *   consecutive rows share one, a `role="group"` section header renders
  *   (same visual/ARIA pattern as `SelectDropdown`), so the future grouping
  *   ticket needs no menu restructure — no grouping logic lives here (Step 4).
+ *   The footer names the optional Separate Docs Repository
+ *   (`project-menu-docs-repo-hint`, always visible) so the stealth option is
+ *   discoverable before either dialog opens.
  * @example <ProjectMenu projects={projects} visibleProjects={visible} activeProjectId={id} selectProject={select} onClose={close} onCreateProject={open} />
  * @param {Object} props
  * @param {Array<Object>} [props.projects=[]] - All projects (for the `X / N` count).
@@ -321,6 +324,13 @@ export function ProjectMenu({
         >
           <span>+ Add Existing Project…</span>
         </button>
+        <p
+          data-testid="project-menu-docs-repo-hint"
+          className="px-3 py-1.5 text-[10px] text-text-muted leading-snug"
+        >
+          Both dialogs include an optional Separate Docs Repository — keep
+          KainBain files out of the main repo (stealth mode).
+        </p>
       </div>
     </div>
   );

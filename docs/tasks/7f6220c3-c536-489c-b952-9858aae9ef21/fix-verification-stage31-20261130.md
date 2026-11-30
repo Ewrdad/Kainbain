@@ -1,0 +1,30 @@
+# Fix verification — "Cant see settings in the Ui" (stage 31, 2026-11-30)
+
+## Branch freshness (observed this attempt)
+- `git fetch origin` then `git rev-list --left-right --count origin/main...HEAD` → **0 behind / 43 ahead** `origin/main`.
+- `git merge-base HEAD origin/main` == `origin/main` (`c8b19df9`, runner 0.2.5). Branch contains `origin/main`; `git merge origin/main` → already up to date, no merge commit needed.
+- `git merge-tree --write-tree origin/main HEAD` → exit 0, tree `c628e45`; `git ls-files -u | wc -l` → **0** unmerged entries. No merge conflicts.
+- `frontend/dist/` is gitignored — bundle rebuilt on deploy and grep-verified below, so the stage commits no bundle.
+
+## What was wrong / what this stage did
+- The always-visible docs-repo fields from stages 16–30 are intact on this branch (0 `createAdvancedOpen`/`adoptAdvancedOpen` references; Create/Adopt render `DocsRepoFields showLocalPath` directly after Project Name / Project Directory; Settings landing + Files & Repos editable; System banner; search index). The two remaining discovery gaps — surfaces where a reviewer learns of the option **before** opening a dialog — were still silent:
+  1. **First-run screen**: `OnboardingEmptyState` mentioned the separate docs repo only inside the adoptable-checkouts list (`onboarding-adopt-docs-hint`, gated on `adoptable.length > 0`). With no checkouts on disk (fresh install) or an unreachable backend, the first screen showed zero mention of the feature.
+  2. **Project dropdown**: `ProjectMenu` showed only `+ New Project` / `+ Add Existing Project…` with no hint that either dialog offers the stealth option.
+- This stage adds always-visible hints on both: `onboarding-docs-repo-hint` under the Create/Adopt CTAs (outside the adoptable conditional, renders even with `summary=null`) and `project-menu-docs-repo-hint` under the Adopt button. No dialog, settings, or backend behaviour changed.
+- The human feedback "Cant see settings in the Ui" is otherwise explained by the **deployed** app serving the pre-fix bundle: on `origin/main`, `Header.jsx` still has the collapsed `createAdvancedOpen`/`adoptAdvancedOpen` disclosure, `ProjectBasicsSection.jsx` has zero `docsRepo` references, `SystemSettingsContent.jsx` has no banner, and `projectSettingsSearch.js` has no `docs-repo-url`/`docs-repo-path` entries. Reviewers on that URL see at most a collapsed "Advanced options" row. **Merge this branch to `main`, deploy, then hard-refresh (`Ctrl/Cmd+Shift+R`).** The runner cannot deploy from here (no local API server on this host; backend at `:3100` is a separate LAN host).
+
+## Evidence (observed this attempt)
+- FULL frontend suite: `npm run test --prefix frontend -- --run` → **365 files, 5066 passed** (48.40s, observed this attempt; +2 new hint tests vs stage 30).
+- Focused visibility subset (Header + ProjectMenu + Onboarding + ProjectSettings): **3 files, 80 passed** (incl. new `onboarding-docs-repo-hint` present with adoptable and with `summary=null`, `project-menu-docs-repo-hint` present).
+- API focused: `npm run test --prefix api -- routes/projects.docsRepo.test.js project/docsRepo.test.js docsRepoResolution.test.js` → **3 files, 38 passed**.
+- Runner: `node --test runner/project.docsRepo.test.js runner/daemon.test.js` → **203 passed, 0 failed**.
+- Production bundle: `npm run build --prefix frontend` → `index-M0rClKB8.js`, **4.51s green**; `grep -o "Separate Docs Repository"` → **9 hits** (stage 30: 7; +2 new hints), `grep -o "Advanced options: separate docs repo"` → **2** (Create + Adopt), `grep -o "createAdvancedOpen\|adoptAdvancedOpen"` → **0**, `grep -o "onboarding-docs-repo-hint"` → **1**, `grep -o "project-menu-docs-repo-hint"` → **1**, `grep -o "Docs Repository Local Path (optional)"` → **2**, `grep -o "Separate Docs Repository URL (optional)"` → **2**.
+- Live screenshots from the built bundle via `vite preview` + headless Chromium (1280×720, PNG magic `89504e47` verified, `npm run check:binaries` → 7 binaries OK): `stage31-proof-1-onboarding.png` (always-visible Stealth hint under CTAs), `stage31-proof-2-project-menu.png` (footer hint under + Add Existing Project…, `project-menu-docs-repo-hint` visible=true), `stage31-proof-3-create.png` (docs-repo block directly after Project Name, URL + local path, `Docs Repository URL` visible=true), `stage31-proof-4-adopt.png` (same block after Project Directory), `stage31-proof-5-settings-landing.png` (Separate Docs Repository Off + editable URL + local path), `stage31-proof-6-files-repos.png` (bordered block at top of Files & Repos), `stage31-proof-7-system.png` (primary System Settings banner with Open Files & Repos).
+- Branch: **0 behind / 43 ahead `origin/main`, merge-tree clean, 0 unmerged entries**. This stage commits +2 hints, +2 tests, and 7 fresh screenshots.
+
+## Where to find it after merge + deploy
+1. **First run**: Welcome screen → under CREATE NEW PROJECT / ADOPT EXISTING… / SETUP GUIDE → `Stealth mode? Both Create and Adopt Existing… offer a Separate Docs Repository (optional)…`
+2. **Project dropdown**: top-left PROJECT pill → footer → `Both dialogs include an optional Separate Docs Repository — keep KainBain files out of the main repo (stealth mode).`
+3. **Create**: Project dropdown → **+ New Project** → second field `Advanced options: separate docs repo` → `📚 Separate Docs Repository (optional)` with `Docs Repository URL (optional)` + `Docs Repo Local Path (optional)` — no toggle to click, always visible.
+4. **Import**: Project dropdown → **+ Add Existing Project…** → same always-visible block directly after Project Directory.
+5. **Existing project**: **Settings** (TabNavigator ⚙️) → **Project Settings** landing → bordered `📚 Separate Docs Repository On/Off` (`data-testid="docs-repo-summary-state"`) with editable URL + local path inputs inline; or **Files & Repos** → same block at the top; or search `separate docs repo` / `kainbain docs` / `stealth`. **System Settings** (System Menu / `S`) shows the primary banner (`data-testid="system-settings-docs-repo-pointer"`) with `Open Files & Repos` button on every tab.

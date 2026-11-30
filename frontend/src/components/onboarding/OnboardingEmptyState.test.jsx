@@ -113,6 +113,13 @@ describe('OnboardingEmptyState', () => {
     );
   });
 
+  it('names the separate docs-repo option on first run even without adoptable checkouts', () => {
+    render(<OnboardingEmptyState summary={SUMMARY} />);
+    expect(screen.getByTestId('onboarding-docs-repo-hint')).toHaveTextContent(
+      /Separate Docs Repository/,
+    );
+  });
+
   it('renders static CTAs when the backend is unreachable', () => {
     render(<OnboardingEmptyState summary={null} />);
     expect(screen.getByTestId('onboarding-empty-state')).toBeInTheDocument();
@@ -121,6 +128,9 @@ describe('OnboardingEmptyState', () => {
     );
     expect(screen.getByRole('button', { name: 'Create New Project' })).toBeInTheDocument();
     expect(screen.queryByTestId('onboarding-adoptable-list')).not.toBeInTheDocument();
+    expect(screen.getByTestId('onboarding-docs-repo-hint')).toHaveTextContent(
+      /Separate Docs Repository/,
+    );
   });
 
   it('skips malformed adoptable entries instead of crashing', () => {

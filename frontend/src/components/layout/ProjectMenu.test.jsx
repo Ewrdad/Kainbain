@@ -217,4 +217,11 @@ describe('adopt existing project + cwd disambiguation', () => {
     const list = screen.getByTestId('project-menu-list');
     expect(list.contains(screen.getByText('+ Add Existing Project…'))).toBe(false);
   });
+
+  test('names the optional separate docs repo before either dialog opens', () => {
+    renderMenu();
+    expect(screen.getByTestId('project-menu-docs-repo-hint')).toHaveTextContent(
+      /Separate Docs Repository/,
+    );
+  });
 });
