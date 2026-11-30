@@ -6,7 +6,7 @@ import { usePendingAction } from '../hooks/usePendingAction';
 import { useFeedbackAssets } from '../hooks/useFeedbackAssets';
 import { TaskImageAttach } from './tasks/TaskImageAttach';
 import { FeedbackValidationDialog } from './feedback/FeedbackValidationDialog';
-import { appendImagesMarkdown, removeImageMarkdown } from '../services/taskImages';
+import { appendAttachmentsMarkdown, removeAttachmentMarkdown } from '../services/taskImages';
 import { parseFeedbackValidationError } from '../services/feedbackValidation';
 import {
   MIN_FEEDBACK_PROSE_CHARS,
@@ -96,7 +96,7 @@ export function FeedbackDialog() {
   // draft checks out against the refreshed list.
   const handleImagesUploadedBatch = (images) => {
     if (!Array.isArray(images) || images.length === 0) return;
-    const next = appendImagesMarkdown(latestFeedbackRef.current, images);
+    const next = appendAttachmentsMarkdown(latestFeedbackRef.current, images);
     setFeedback(next);
     if (!validationBlock) {
       // Keep the advisory list fresh for the next submit attempt.
@@ -116,7 +116,7 @@ export function FeedbackDialog() {
   };
 
   const handleImageRemoved = (name) => {
-    setFeedback((draft) => removeImageMarkdown(draft, name));
+    setFeedback((draft) => removeAttachmentMarkdown(draft, name));
   };
 
   const handleStripToTextOnly = () => {

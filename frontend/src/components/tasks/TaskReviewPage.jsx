@@ -19,7 +19,7 @@ import { normalizeReportPath } from '../review/reportPaths';
 import { ReviewCommentThread } from '../review/ReviewCommentThread';
 import { TaskImageAttach } from './TaskImageAttach';
 import { FeedbackValidationDialog } from '../feedback/FeedbackValidationDialog';
-import { appendImagesMarkdown, removeImageMarkdown } from '../../services/taskImages';
+import { appendAttachmentsMarkdown, removeAttachmentMarkdown } from '../../services/taskImages';
 import { parseFeedbackValidationError } from '../../services/feedbackValidation';
 import {
   MIN_FEEDBACK_PROSE_CHARS,
@@ -333,27 +333,27 @@ export function TaskReviewPage({ task: propTask, onBack }) {
   // (the existing reject path carries them to the retry prompt verbatim).
   const handleFailImagesUploadedBatch = (images) => {
     if (!Array.isArray(images) || images.length === 0) return;
-    const next = appendImagesMarkdown(latestFailRef.current, images);
+    const next = appendAttachmentsMarkdown(latestFailRef.current, images);
     setFailFeedback(next);
     if (failBlock) resumeBlockedSend(next, setFailBlock, (text) => doFail(text));
     else refreshAttached();
   };
 
   const handleFailImageRemoved = (name) => {
-    setFailFeedback((draft) => removeImageMarkdown(draft, name));
+    setFailFeedback((draft) => removeAttachmentMarkdown(draft, name));
   };
 
   // Pass-modal image handlers: same contract for the guidance draft.
   const handlePassImagesUploadedBatch = (images) => {
     if (!Array.isArray(images) || images.length === 0) return;
-    const next = appendImagesMarkdown(latestPassRef.current, images);
+    const next = appendAttachmentsMarkdown(latestPassRef.current, images);
     setPassGuidance(next);
     if (passBlock) resumeBlockedSend(next, setPassBlock, (text) => doPass(text));
     else refreshAttached();
   };
 
   const handlePassImageRemoved = (name) => {
-    setPassGuidance((draft) => removeImageMarkdown(draft, name));
+    setPassGuidance((draft) => removeAttachmentMarkdown(draft, name));
   };
 
   const doFail = async (feedback) => {

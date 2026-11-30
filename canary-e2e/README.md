@@ -33,6 +33,11 @@ npx playwright test --headed <name>  # watch it in a real browser while debuggin
   suites (regressions surface in the earliest automated stage, not at the
   merge/deploy gate). Skip it for fast sanity cycles with
   `./run-tests.sh --no-canary` or `KAINBAIN_SKIP_CANARY=1`.
+- The gate's Canary Tests branch runs `scripts/canary-with-quarantine.mjs`,
+  which executes this exact suite (preflight + `playwright test`,
+  `retries: 0` unchanged) plus the infra-flake quarantine lane below.
+  `npm run test:canary` and the `deploy.sh --prod` sharded gates keep the
+  plain strict invocation.
 - **Pre-merge (required):** keep `npm test` (or `npm run test:canary`) green.
 - **Pre-deploy (blocking):** `deploy.sh --prod` (non-fast) runs the fast
   branches as its `final-test-suite` gate (`./run-tests.sh --no-canary`) and
@@ -45,6 +50,94 @@ npx playwright test --headed <name>  # watch it in a real browser while debuggin
   failure (the #KB-0417 deploy incident). The preflight only terminates
   processes that verify as scratch-stack occupants; anything else parked on
   those ports is left alone and reported loudly.
+
+## Infra-flake quarantine lane (task 44125086)
+
+A browser/context that dies under gate-host load (`page.goto: Target page,
+context or browser has been closed` at the `waitForAppReady` retry line —
+the signature behind four red gates on 2026-11-19, task
+`cf4b6847-11eb-4d59-b39e-e31b31df1150`) used to red the whole gate even when
+139 of 140 tests passed. The lane makes that forgivable **visibly**, without
+weakening the gate for real regressions:
+
+- `tests/helpers.js` (`waitForAppReady`) re-issues a failed first load once,
+  as before. If that re-issue *also* dies with a known browser-death
+  signature, the error is rethrown **marked** (`code="CANARY_INFRA_FLAKE"`,
+  `signature`, `[infra-flake:<id>]` tag) instead of raw — no in-helper
+  recovery is possible there (the spec's `page` is dead and only the runner
+  can launch a fresh browser).
+- The gate's Canary Tests branch (`scripts/canary-with-quarantine.mjs`) runs
+  the full suite once with a gate-only JSON report, classifies every failed
+  test against `tests/infra-flakes.mjs` (using each test's FINAL result's
+  error text — a test that passed on a retry is never quarantined), and —
+  **only when every failure matches a known signature** — reruns just those
+  tests (`file:line` filters, `--last-failed` as fallback, never the whole
+  run) once. A green rerun (or one failing again
+  solely on known signatures) forgives; **any** genuine failure at any stage
+  (dead backend, bad URL, broken shell, assertion diff, mixed flake+genuine)
+  exits non-zero immediately. `retries: 0` in `playwright.config.js` is
+  untouched — nothing is skipped silently: quarantined tests still ran.
+- Reporting (all three surfaces): a greppable
+  `KAINBAIN_CANARY_QUARANTINE forgiven=<n> lane=<lane> outcome=<outcome> signatures=… tests=… summary=…`
+  log line in the gate output (`outcome` = `passed` / `signature-only` /
+  `red` / `no-tests-ran`, or `none` when nothing was rerun), the
+  `canary-quarantine.json` next to `verdict.json` in the gate's
+  `ci-fast-gate-<timestamp>/` dir (per-signature counts + named tests +
+  rerun details + a snapshot of `infra-flake-baseline.json`), and the
+  `[infra-flake:<id>]` tag in the failing test's error text in the Playwright
+  HTML report.
+
+### How this lane can fail (fail-safe map)
+
+Every failure mode fails **red**, never silently green:
+
+- **Pattern too broad** (would forgive a genuine failure): guarded by the
+  narrow full-sentence patterns, the negative fixtures in
+  `tests/infra-flakes.test.mjs`, and the re-broadening guard test. A false
+  negative (a new browser-death wording) fails red — add it as a signature.
+- **First run crashes/killed with no JSON report** → unclassifiable → red,
+  no rerun (`unclassified: true` in the summary).
+- **Mixed run** (one flake + one genuine failure) → red, no rerun; the
+  summary names both.
+- **Rerun green but zero tests ran** (Playwright exits 0 on "No tests
+  found", e.g. a `--last-failed` fallback with no record or a drifted
+  `file:line` filter) → red, `outcome="no-tests-ran"`.
+- **Rerun hits a genuine failure** → red, `outcome="red"`.
+- **Reporting I/O breaks** (no writable scratch/verdict dir) → the wrapper
+  degrades to the plain strict run (`retries: 0`, no JSON report): green
+  still passes, any failure stays red. Reporting can never crash the gate
+  or forgive on its own.
+- **Wrapper killed mid-run** (25-min branch ceiling) → non-zero branch
+  exit → red; a missing summary simply prints no log line.
+
+### Adding an infra-flake signature
+
+Paths below are written from the **repo root** unless stated otherwise;
+run every command from the repo root. (The signature list and baseline live
+under `canary-e2e/`; the unit tests live at the repo-root `tests/`, NOT under
+`canary-e2e/tests/` — the spec files there are Playwright specs.)
+
+1. Add one entry to `INFRA_FLAKE_SIGNATURES` in
+   `canary-e2e/tests/infra-flakes.mjs` (id, narrow pattern, one-line
+   description, link to a failing log).
+2. Add one positive fixture (the exact error text) and one near-miss
+   negative fixture to the repo-root `tests/infra-flakes.test.mjs`; run
+   `node --test tests/infra-flakes.test.mjs tests/canary-quarantine.test.mjs`
+   (from the repo root).
+3. Add the id to `canary-e2e/infra-flake-baseline.json` with `firstSeen` =
+   today.
+4. Rerun only the affected spec 3× (from the repo root):
+   `node scripts/repeat-tests.mjs --suite canary --pattern tests/<spec-file>.spec.js --runs 3`
+   — the `--pattern` selects just that spec (a bare spec name like
+   `--pattern task-lifecycle` works too) and `--runs 3` repeats it; without
+   them the command reruns the whole ~17-minute suite. Paste the
+   `KAINBAIN_CANARY_QUARANTINE` line into the task/PR.
+5. Never add a pattern that matches assertion text, app-wait timeouts, or
+   HTTP 4xx/5xx / `ERR_CONNECTION_REFUSED`-class errors — the negative
+   fixtures in `tests/infra-flakes.test.mjs` are the guardrail: genuine app
+   failures must stay red. To retire a signature, delete its entry + fixtures
+   + baseline row once the per-signature counts in `canary-quarantine.json`
+   stay at zero across runs.
 
 ## Helper API (`tests/helpers.js`)
 

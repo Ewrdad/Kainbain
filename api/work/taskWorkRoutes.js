@@ -13,6 +13,9 @@ import { normalizeSurveyFileName, readSurvey, resolveQuestionMeOutputFile, resol
 import { stageHasQuestionMe, unansweredRequired } from "../../shared/survey.js";
 import { ensureSurveyImages, persistChosenSurveyImages, resolveImageGenProvider } from "../imageGen/surveyImages.js";
 import { validateFeedbackForTask } from "./validateFeedbackAssets.js";
+import { ingestOutOfTaskRefs } from "./taskAssets.js";
+import { commitTaskAssets } from "./commitTaskAssets.js";
+import { config } from "../config.js";
 
 /***
  * MARK: surveyOutputFileForRequest
@@ -136,7 +139,11 @@ export async function registerTaskWorkRoutes(app, deps) {
 		// skill verifies the stored goal against its draft file byte-for-byte,
 		// so create never trims or re-wraps (PATCH trims edge whitespace by
 		// its own rule below — compare against the trimmed draft after a
-		// patch, as the skill text already notes).
+		// patch, as the skill text already notes). The one exception is
+		// attachment ingest: goals referencing out-of-task files are
+		// rewritten to the stored `assets/<name>` refs, and the response
+		// reports the mapping in `ingestedAttachments` for the skill to
+		// verify against (see the create-task skill ordering note).
 		const { title: cleanTitle } = resolveTaskTitleAndGoal({ title, goal: taskGoal });
 		return {
 			title: cleanTitle,
@@ -321,6 +328,47 @@ export async function registerTaskWorkRoutes(app, deps) {
 				});
 			}
 
+				// Attachment ingest: out-of-task files the goal references are
+				// copied into the task's `assets/` folder and the goal
+				// rewritten to the stored names BEFORE curation, so the
+				// prompt and every Runner resolve them. Goals without such
+				// refs pass through byte-identical (the create-task skill
+				// contract); ingested goals report the mapping in
+				// `ingestedAttachments` for the skill to verify against.
+				let ingestedAttachments = [];
+				try {
+					const ingest = ingestOutOfTaskRefs({
+						projectCwd: ctx.project?.cwd,
+						taskId: task.id,
+						markdown: task.goal,
+						docsProject: ctx.project,
+						maxFileBytes: config.taskAttachmentMaxBytes,
+						maxPerTask: config.taskAttachmentMaxPerTask,
+					});
+					if (ingest.ingested.length > 0) {
+						task = taskStore.updateTask(
+							ctx.id,
+							task.id,
+							{ goal: ingest.markdown, body: ingest.markdown },
+							ctx.project?.cwd,
+						);
+						ingestedAttachments = ingest.ingested;
+						taskStore._recordHistory?.(
+							task,
+							`Attached ${ingest.ingested.length} file(s) to the task folder: ${ingest.ingested.map((entry) => entry.name).join(", ")}`,
+						);
+						await commitTaskAssets({
+							projectCwd: ctx.project?.cwd,
+							taskId: task.id,
+							branch: task.branch,
+							docsProject: ctx.project,
+							names: ingest.ingested.map((entry) => entry.name),
+						});
+					}
+				} catch {
+					// Best-effort: the task is created regardless.
+				}
+
 				const finalPrompt = promptEngine.curatePrompt(task, ctx.stage, {
 					project: ctx.project,
 					projectName: ctx.project?.name,
@@ -391,12 +439,15 @@ export async function registerTaskWorkRoutes(app, deps) {
 				// exists), so dangling refs here ride along as `feedbackWarnings`
 				// for API clients instead of refusing. Healthy creates stay
 				// byte-identical (no warnings key at all).
+				// Validates the POST-ingest goal (`task.goal`): files the ingest
+				// just copied are on disk and pass, and only `assets/*` refs
+				// are checked, so an ingested goal is never falsely warned.
 				const birthWarnings = validateFeedbackForTask({
 					projectCwd: ctx.project?.cwd,
 					taskId: task.id,
 					branch: task.branch,
 					docsProject: ctx.project,
-					text: ctx.goal,
+					text: task.goal,
 				});
 
 				return {
@@ -410,6 +461,7 @@ export async function registerTaskWorkRoutes(app, deps) {
 								},
 							}
 						: {}),
+					...(ingestedAttachments.length > 0 ? { ingestedAttachments } : {}),
 				};
 			},
 		);
@@ -458,8 +510,29 @@ export async function registerTaskWorkRoutes(app, deps) {
 			if (typeof request.body?.title === "string" && request.body.title.trim()) {
 			updates.title = _sanitizeTaskTitle(request.body.title);
 			}
+			// Attachment ingest (see the create handler): out-of-task files
+			// the new goal references land in `assets/` and the goal is
+			// rewritten to the stored names before persisting.
+			let ingestedAttachments = [];
 			if (typeof request.body?.goal === "string" && request.body.goal.trim()) {
-				updates.goal = request.body.goal.trim();
+				let nextGoal = request.body.goal.trim();
+				try {
+					const ingest = ingestOutOfTaskRefs({
+						projectCwd: project?.cwd,
+						taskId: task.id,
+						markdown: nextGoal,
+						docsProject: project,
+						maxFileBytes: config.taskAttachmentMaxBytes,
+						maxPerTask: config.taskAttachmentMaxPerTask,
+					});
+					if (ingest.ingested.length > 0) {
+						nextGoal = ingest.markdown;
+						ingestedAttachments = ingest.ingested;
+					}
+				} catch {
+					// Best-effort: the goal update proceeds regardless.
+				}
+				updates.goal = nextGoal;
 				updates.body = updates.goal;
 			}
 			if (typeof request.body?.status === "string") {
@@ -502,7 +575,9 @@ export async function registerTaskWorkRoutes(app, deps) {
 			// Warn-only goal check (never a refusal): goal edits arrive from the
 			// auto-saving editor and from automation, so a dangling ref rides
 			// along as `feedbackWarnings` instead of wedging the save. Healthy
-			// edits stay byte-identical.
+			// edits stay byte-identical. `updates.goal` is already the
+			// post-ingest text (see the ingest above), so ingested refs pass.
+			let feedbackWarnings = null;
 			if (typeof updates.goal === "string") {
 				const goalWarnings = validateFeedbackForTask({
 					projectCwd: project?.cwd,
@@ -512,14 +587,36 @@ export async function registerTaskWorkRoutes(app, deps) {
 					text: updates.goal,
 				});
 				if (!goalWarnings.ok) {
-					return {
-						...updated,
-						feedbackWarnings: {
-							missing: goalWarnings.missing,
-							imageOnly: goalWarnings.imageOnly,
-						},
+					feedbackWarnings = {
+						missing: goalWarnings.missing,
+						imageOnly: goalWarnings.imageOnly,
 					};
 				}
+			}
+			if (ingestedAttachments.length > 0) {
+				try {
+					taskStore._recordHistory?.(
+						updated,
+						`Attached ${ingestedAttachments.length} file(s) to the task folder: ${ingestedAttachments.map((entry) => entry.name).join(", ")}`,
+					);
+					await commitTaskAssets({
+						projectCwd: project?.cwd,
+						taskId: updated.id,
+						branch: updated.branch,
+						docsProject: project,
+						names: ingestedAttachments.map((entry) => entry.name),
+					});
+				} catch {
+					// Best-effort: the update already landed.
+				}
+				return {
+					...updated,
+					ingestedAttachments,
+					...(feedbackWarnings ? { feedbackWarnings } : {}),
+				};
+			}
+			if (feedbackWarnings) {
+				return { ...updated, feedbackWarnings };
 			}
 			return updated;
 		},

@@ -20,7 +20,7 @@ import { usePendingAction } from '../../hooks/usePendingAction';
 import { useFeedbackAssets } from '../../hooks/useFeedbackAssets';
 import { FeedbackValidationDialog } from '../feedback/FeedbackValidationDialog';
 import { parseFeedbackValidationError } from '../../services/feedbackValidation';
-import { appendImagesMarkdown } from '../../services/taskImages';
+import { appendAttachmentsMarkdown } from '../../services/taskImages';
 import {
   MIN_FEEDBACK_PROSE_CHARS,
   stripAssetRefs,
@@ -498,7 +498,7 @@ export function TaskDetailOverlay({ task, onClose, footerReserved = true }) {
   // pending send resumes automatically once the draft checks out.
   const handleInterventionImagesUploadedBatch = (images) => {
     if (!Array.isArray(images) || images.length === 0) return;
-    const next = appendImagesMarkdown(latestInterventionRef.current, images);
+    const next = appendAttachmentsMarkdown(latestInterventionRef.current, images);
     setInterventionText(next);
     if (!interventionBlock || !pendingInterventionSend) {
       refreshAttached();

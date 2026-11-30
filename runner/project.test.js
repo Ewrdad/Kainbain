@@ -274,16 +274,33 @@ describe("syncTaskDocs", () => {
 		fs.rmSync(workdir, { recursive: true, force: true });
 	});
 
+	it("delivers non-image attachments into the worktree alongside screenshots", async () => {
+		const primary = fs.mkdtempSync(path.join(os.tmpdir(), "kb-primary-"));
+		const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "kb-work-"));
+		fs.mkdirSync(path.join(primary, "docs", "tasks", "t1", "assets"), { recursive: true });
+		fs.writeFileSync(path.join(primary, "docs", "tasks", "t1", "assets", "shot.png"), "png-bytes");
+		fs.writeFileSync(path.join(primary, "docs", "tasks", "t1", "assets", "out.log"), "log-bytes");
+		const copied = await syncTaskDocs({ primaryCwd: primary, workdir, taskId: "t1" });
+		assert.equal(copied, 2);
+		assert.equal(
+			fs.readFileSync(path.join(workdir, "docs", "tasks", "t1", "assets", "out.log"), "utf8"),
+			"log-bytes",
+		);
+		fs.rmSync(primary, { recursive: true, force: true });
+		fs.rmSync(workdir, { recursive: true, force: true });
+	});
+
 	it("reports the synced asset count through the optional stats collector", async () => {
 		const primary = fs.mkdtempSync(path.join(os.tmpdir(), "kb-primary-"));
 		const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "kb-work-"));
 		fs.mkdirSync(path.join(primary, "docs", "tasks", "t1", "assets"), { recursive: true });
 		fs.writeFileSync(path.join(primary, "docs", "tasks", "t1", "idea-1.md"), "idea");
 		fs.writeFileSync(path.join(primary, "docs", "tasks", "t1", "assets", "shot.png"), "png");
+		fs.writeFileSync(path.join(primary, "docs", "tasks", "t1", "assets", "out.log"), "log");
 		const stats = {};
 		const copied = await syncTaskDocs({ primaryCwd: primary, workdir, taskId: "t1", stats });
-		assert.equal(copied, 2);
-		assert.equal(stats.assets, 1);
+		assert.equal(copied, 3);
+		assert.equal(stats.assets, 2);
 		const emptyStats = {};
 		assert.equal(
 			await syncTaskDocs({ primaryCwd: primary, workdir, taskId: "missing", stats: emptyStats }),
@@ -329,7 +346,25 @@ describe("writeClaimTaskAssets", () => {
 		fs.rmSync(workdir, { recursive: true, force: true });
 	});
 
-	it("rejects traversal, non-image, and oversized entries without throwing", async () => {
+	it("writes claim-shipped non-image attachments the worktree lacks", async () => {
+		const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "kb-work-"));
+		const written = await writeClaimTaskAssets({
+			workdir,
+			taskId: "t1",
+			assets: [
+				{ name: "out.log", size: 3, contentBase64: Buffer.from("log").toString("base64") },
+				{ name: "shot.png", size: 1, contentBase64: "eA==" },
+			],
+		});
+		assert.equal(written, 2);
+		assert.equal(
+			fs.readFileSync(path.join(workdir, "docs", "tasks", "t1", "assets", "out.log"), "utf8"),
+			"log",
+		);
+		fs.rmSync(workdir, { recursive: true, force: true });
+	});
+
+	it("rejects traversal, disallowed-type, and oversized entries without throwing", async () => {
 		const workdir = fs.mkdtempSync(path.join(os.tmpdir(), "kb-work-"));
 		const written = await writeClaimTaskAssets({
 			workdir,
@@ -337,7 +372,8 @@ describe("writeClaimTaskAssets", () => {
 			assets: [
 				{ name: "../escape.png", size: 1, contentBase64: "eA==" },
 				{ name: "sub/nested.png", size: 1, contentBase64: "eA==" },
-				{ name: "notes.txt", size: 1, contentBase64: "eA==" },
+				{ name: "evil.sh", size: 1, contentBase64: "eA==" },
+				{ name: "Shot.PNG", size: 1, contentBase64: "eA==" },
 				{ name: "ok.png", size: 1, contentBase64: "" },
 				{ name: "ok.png", size: 1 },
 				null,
@@ -345,6 +381,7 @@ describe("writeClaimTaskAssets", () => {
 		});
 		assert.equal(written, 0);
 		assert.ok(!fs.existsSync(path.join(workdir, "docs", "tasks", "t1", "assets", "escape.png")));
+		assert.ok(!fs.existsSync(path.join(workdir, "docs", "tasks", "t1", "assets", "evil.sh")));
 		assert.equal(await writeClaimTaskAssets({ workdir, taskId: "t1", assets: [] }), 0);
 		assert.equal(await writeClaimTaskAssets({ workdir, taskId: "t1" }), 0);
 		assert.equal(await writeClaimTaskAssets({}), 0);
@@ -1252,5 +1289,52 @@ describe("runner hook-bypass scope", () => {
 			assert.ok(found > 0, "the scoped recovery bypass still exists");
 		}
 		assert.deepEqual(offenders, []);
+	});
+});
+
+describe("prepareWorkdir fresh remote branch checkout", () => {
+	it("checks out origin/kb/<taskId> (with its pushed assets) instead of forking from main", async () => {
+		const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "kb-fresh-remote-"));
+		const origin = path.join(tmp, "origin.git");
+		const seed = path.join(tmp, "seed");
+		const workRoot = path.join(tmp, "work");
+		fs.mkdirSync(workRoot, { recursive: true });
+		try {
+			execFileSync("git", ["init", "-q", "--bare", origin], { stdio: "ignore" });
+			execFileSync("git", ["clone", "-q", origin, seed], { stdio: "ignore" });
+			git(seed, ["config", "user.email", "t@t.t"]);
+			git(seed, ["config", "user.name", "t"]);
+			git(seed, ["checkout", "-qb", "main"]);
+			fs.writeFileSync(path.join(seed, "README.md"), "main\n");
+			git(seed, ["add", "."]);
+			git(seed, ["commit", "-qm", "init main"]);
+			git(seed, ["push", "-q", "-u", "origin", "main"]);
+			execFileSync("git", ["--git-dir", origin, "symbolic-ref", "HEAD", "refs/heads/main"], { stdio: "ignore" });
+
+			git(seed, ["checkout", "-qb", "kb/task-remote-assets"]);
+			const assetDir = path.join(seed, "docs", "tasks", "task-remote-assets", "assets");
+			fs.mkdirSync(assetDir, { recursive: true });
+			fs.writeFileSync(path.join(assetDir, "shot.png"), "png-bytes");
+			git(seed, ["add", "."]);
+			git(seed, ["commit", "-qm", "add task assets"]);
+			git(seed, ["push", "-q", "-u", "origin", "kb/task-remote-assets"]);
+			const expectedSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: seed, encoding: "utf8" }).trim();
+
+			const prep = await prepareWorkdir({
+				repoUrl: origin,
+				workRoot,
+				taskId: "task-remote-assets",
+			});
+			assert.equal(prep.reused, false);
+			assert.equal(prep.baseSha, expectedSha);
+			const workdirHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: prep.workdir, encoding: "utf8" }).trim();
+			assert.equal(workdirHead, expectedSha, "fresh worktree HEAD must match origin/kb/<taskId>, not main");
+			assert.equal(
+				fs.readFileSync(path.join(prep.workdir, "docs", "tasks", "task-remote-assets", "assets", "shot.png"), "utf8"),
+				"png-bytes",
+			);
+		} finally {
+			fs.rmSync(tmp, { recursive: true, force: true });
+		}
 	});
 });

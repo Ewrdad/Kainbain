@@ -225,14 +225,15 @@ describe("runSingleAssignment", () => {
 		assert.ok(fs.existsSync(path.join(config.workRoot, "kb-t1")));
 	});
 
-	it("writes claim-shipped task images into the worktree when the primary checkout has none", async () => {
+	it("writes claim-shipped task attachments into the worktree when the primary checkout has none", async () => {
 		// Remote-Runner delivery arm: the primary checkout holds no task
 		// docs (syncTaskDocs copies 0), so the claim's taskAssets bytes are
-		// the only way the screenshots reach the worktree pre-stage.
+		// the only way the screenshots and files reach the worktree pre-stage.
 		const repo = localRepo();
 		const config = baseConfig();
 		dirs.push(config.workRoot, repo);
 		const shot = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+		const log = Buffer.from("log-bytes");
 		const client = stubClient({
 			heartbeat: async () => ({ status: "active" }),
 			getProject: async () => ({ id: "p1", cwd: repo }),
@@ -242,6 +243,7 @@ describe("runSingleAssignment", () => {
 				epoch: 1,
 				taskAssets: [
 					{ name: "shot.png", size: shot.length, contentBase64: shot.toString("base64") },
+					{ name: "out.log", size: log.length, contentBase64: log.toString("base64") },
 				],
 			}),
 			progress: async () => ({ recorded: true }),
@@ -259,6 +261,10 @@ describe("runSingleAssignment", () => {
 		assert.deepEqual(
 			fs.readFileSync(path.join(config.workRoot, "kb-t1", "docs", "tasks", "t1", "assets", "shot.png")),
 			shot,
+		);
+		assert.deepEqual(
+			fs.readFileSync(path.join(config.workRoot, "kb-t1", "docs", "tasks", "t1", "assets", "out.log")),
+			log,
 		);
 	});
 
@@ -913,6 +919,66 @@ describe("runSingleAssignment agent verdict detection", () => {
 		assert.equal(completed.outcome, "failed");
 		assert.equal(completed.failureKind, "rejected");
 		assert.equal(completed.failureReason, "[Agent Review Rejection] fallback field shapes");
+	});
+
+	it("R9: a latched run_error fails with infrastructure (never a silent pass)", async () => {
+		const { completed } = await runVerdictAssignment({
+			reply: "",
+			events: [{
+				type: "run_error",
+				error: "agy exited with code 1 without a result: boom [AGY_CRASHED]",
+				code: "AGY_CRASHED",
+				hint: "re-run the stage",
+			}],
+		});
+		assert.equal(completed.outcome, "failed");
+		assert.equal(completed.failureKind, "infrastructure");
+		assert.match(completed.failureReason, /\[Harness Run Error\].*boom/);
+		assert.match(completed.failureReason, /\[AGY_CRASHED\]/);
+		assert.match(completed.failureReason, /re-run the stage/);
+	});
+
+	it("R10: a run_error fails even beside a PASS text block (an engine failure is not a verdict)", async () => {
+		const { completed } = await runVerdictAssignment({
+			reply: "all good\nKAINBAIN_VERDICT: PASS",
+			events: [{ type: "run_error", error: "auth login required", code: "AGY_AUTH_REQUIRED" }],
+		});
+		assert.equal(completed.outcome, "failed");
+		assert.equal(completed.failureKind, "infrastructure");
+		assert.match(completed.failureReason, /\[Harness Run Error\]/);
+	});
+
+	it("R11: a latched fail_stage call still wins over a run_error", async () => {
+		const { completed } = await runVerdictAssignment({
+			reply: "done",
+			events: [
+				{ type: "tool_started", toolName: "fail_stage", args: { reason: "tests red on main" } },
+				{ type: "run_error", error: "late transport blip", code: "AGY_CRASHED" },
+			],
+		});
+		assert.equal(completed.outcome, "failed");
+		assert.equal(completed.failureKind, "rejected");
+		assert.equal(completed.failureReason, "[Agent Review Rejection] tests red on main");
+	});
+
+	it("R12: a run_error shadows a well-formed FAIL block (engine failure, not agent feedback)", async () => {
+		const { completed } = await runVerdictAssignment({
+			reply: `Deep review complete.\n${FAIL_BLOCK}`,
+			events: [{ type: "run_error", error: "agy run timed out [AGY_RUN_TIMEOUT]", code: "AGY_RUN_TIMEOUT" }],
+		});
+		assert.equal(completed.outcome, "failed");
+		assert.equal(completed.failureKind, "infrastructure");
+		assert.match(completed.failureReason, /\[Harness Run Error\]/);
+		assert.doesNotMatch(completed.failureReason, /\[Agent Review Rejection\]/);
+	});
+
+	it("R13: no run_error leaves the pass path unchanged (no failureKind)", async () => {
+		const { completed } = await runVerdictAssignment({
+			reply: "all done, nothing to report",
+			events: [{ type: "run_started" }, { type: "run_finished" }],
+		});
+		assert.equal(completed.outcome, "passed");
+		assert.ok(!("failureKind" in completed), "no failureKind on a pass");
 	});
 });
 

@@ -5,7 +5,7 @@ import { useKainBain } from '../../context/KainBainContext';
 import { useFeedbackAssets } from '../../hooks/useFeedbackAssets';
 import { FeedbackValidationDialog } from '../feedback/FeedbackValidationDialog';
 import { parseFeedbackValidationError } from '../../services/feedbackValidation';
-import { appendImagesMarkdown } from '../../services/taskImages';
+import { appendAttachmentsMarkdown } from '../../services/taskImages';
 import {
   MIN_FEEDBACK_PROSE_CHARS,
   formatFeedbackValidationError,
@@ -494,7 +494,7 @@ export function TaskDetailPage({ task: propTask, onBack }) {
   // pending send resumes automatically once the draft checks out.
   const handleInterventionImagesUploadedBatch = (images) => {
     if (!Array.isArray(images) || images.length === 0) return;
-    const next = appendImagesMarkdown(latestInterventionRef.current, images);
+    const next = appendAttachmentsMarkdown(latestInterventionRef.current, images);
     setInterventionText(next);
     if (!interventionBlock || !pendingInterventionSend) {
       refreshAttached();
