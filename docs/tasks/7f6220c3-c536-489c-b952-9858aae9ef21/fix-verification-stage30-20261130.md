@@ -1,0 +1,27 @@
+# Fix verification — "Cant see settings in the Ui" (stage 30, 2026-11-30)
+
+## Branch freshness (observed this attempt)
+- `git fetch origin` then `git rev-list --left-right --count HEAD...origin/main` → **42 ahead / 0 behind** `origin/main`.
+- `git merge-base HEAD origin/main` == `origin/main` (`c8b19df9`, runner 0.2.5). Branch contains `origin/main`; `git merge origin/main` → already up to date, no merge commit needed.
+- `git merge-tree $(git merge-base ...) HEAD origin/main | grep -c "<<<<<<"` → **0** conflict markers; `git ls-files -u | wc -l` → **0** unmerged entries. No merge conflicts.
+- `frontend/dist/` is gitignored — bundle rebuilt on deploy and grep-verified below, so the stage commits no bundle.
+
+## What was wrong / what this stage did
+- No product code change was needed: the always-visible docs-repo UI from stages 16–29 is on this branch and intact. The human feedback "Cant see settings in the Ui" is explained by the **deployed** app serving the pre-fix bundle: on `origin/main`, `Header.jsx` still has the collapsed `createAdvancedOpen`/`adoptAdvancedOpen` disclosure (`useState(false)`, 4 references) with `Advanced options` as a bare collapsed row, `ProjectBasicsSection.jsx` has zero `docsRepo` references, and `PathsAndReposSection.jsx` buries the block after Working Directory. Reviewers on that URL see at most a collapsed row — exactly "Cant see settings in the Ui". This branch removes the disclosure entirely (0 references) and renders `DocsRepoFields` with `showLocalPath` on both Create and Adopt, plus editable inputs on the Project-Settings landing tab. **Merge this branch to `main`, deploy, then hard-refresh (`Ctrl/Cmd+Shift+R`).** The runner cannot deploy from here (no local API server on this host; backend at `:3100` is a separate LAN host).
+
+## Evidence (observed this attempt, post-merge tree)
+- FULL frontend suite: `npm run test --prefix frontend -- --run` → **365 files, 5064 passed** (48.53s, observed this attempt).
+- Focused visibility subset (Header + ProjectSettings + PathsAndRepos + Basics + System + search + Modal): **7 files, 196 passed** (incl. "create project modal shows the docs repo fields always visible (no disclosure)", "Project tab shows editable docs-repo fields directly", scroll-contract `max-h-[90vh]` + `overflow-y-auto` assertions).
+- API focused: `npm run test --prefix api -- routes/projects.docsRepo.test.js project/docsRepo.test.js docsRepoResolution.test.js` → **3 files, 38 passed** (provisions docs repo, keeps main repo clean, PATCH enable + remote-separation 409).
+- Runner: `node --test runner/project.docsRepo.test.js runner/daemon.test.js` → **203 passed, 0 failed** (adjacent checkout, synced `kb/<taskId>` branches, paired docs-worktree preservation via `preserveWorkdirPairForRemoval`, `runnerTaskDocsRelPath`).
+- Production bundle: `npm run build --prefix frontend` → `index-D67zZPYL.js`, **4.42s green**; `grep -o "Separate Docs Repository"` → **7 hits**, `grep -o "Advanced options: separate docs repo"` → **2** (Create + Adopt), `grep -o "createAdvancedOpen\|adoptAdvancedOpen"` → **0**, `grep -o "Docs Repository Local Path (optional)"` → **2** (URL block + local path on each dialog).
+- Source proof: `grep -rn "createAdvancedOpen\|adoptAdvancedOpen" frontend/src/` → **0 matches**; `Header.jsx` renders docs-repo block directly after Project Name / Project Directory with `DocsRepoFields` + `showLocalPath` on both (lines 811–816, 941–946); `Modal.jsx` backdrop `z-[55]` above bottom bar (z-50) intact; `ProjectBasicsSection.jsx` `data-testid="docs-repo-summary-state"` + `project-docs-repo-url-input` / `project-docs-repo-path-input`; `SystemSettingsContent.jsx` `data-testid="system-settings-docs-repo-pointer"` with `href="#/settings/files-repos"` (HashRouter app — correct); `projectSettingsSearch.js` `docs-repo-url`/`docs-repo-path` entries for `separate docs repo` / `stealth` search.
+- Branch: **42 ahead / 0 behind `origin/main`, merge-tree clean, 0 unmerged entries**, working tree clean except this verification file.
+
+## Diagnosis (why "Cant see settings in the Ui" persists)
+- Settings ARE visible on this branch on every surface (bundle strings + 5064 frontend + 38 API + 203 runner gates above). They are NOT visible on `origin/main` or the currently deployed bundle — on `main`, `Header.jsx` still has the collapsed disclosure, `ProjectBasicsSection.jsx` has no docs-repo UI at all, and the deployed bundle encodes exactly that collapsed behaviour. Those fixes live only in this branch's 42 commits. **Merge this branch to `main`, deploy, then hard-refresh to drop the old bundle.**
+
+## Where to find it after merge + deploy
+1. **Create**: Project dropdown → **+ New Project** → second field `Advanced options: separate docs repo` → `📚 Separate Docs Repository (optional)` with `Docs Repository URL (optional)` + `Docs Repo Local Path (optional)` — no toggle to click, always visible.
+2. **Import**: Project dropdown → **+ Add Existing Project…** → same always-visible block directly after Project Directory.
+3. **Existing project**: **Settings** (TabNavigator ⚙️) → **Project Settings** landing → bordered `📚 Separate Docs Repository On/Off` (`data-testid="docs-repo-summary-state"`) with editable URL + local path inputs inline; or **Files & Repos** → same block at the top; or search `separate docs repo` / `kainbain docs` / `stealth`. **System Settings** (System Menu / `S`) shows the primary banner (`data-testid="system-settings-docs-repo-pointer"`) with `Open Files & Repos` button on every tab.
