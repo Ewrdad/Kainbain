@@ -1,10 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const { CANARY_SERIAL_START_LINE, FAST_GATE_BRANCH_NAMES, buildBranches, depcheckAvailable, ensureWorkspaceDeps, resolvePhaseOutcome, pruneStaleTestDirectories, reportPreflightFailure, resolveCanary, resolveFailFast, runGatePhases, splitGatePhases, workspaceDepsInstalled } = await import("../scripts/run-tests.mjs");
+const { CANARY_SERIAL_START_LINE, FAST_GATE_BRANCH_NAMES, RUNNER_TEST_SUITES, buildBranches, buildRunnerSuiteArgs, checkRunnerSuiteList, depcheckAvailable, ensureWorkspaceDeps, resolvePhaseOutcome, pruneStaleTestDirectories, reportPreflightFailure, resolveCanary, resolveFailFast, runGatePhases, splitGatePhases, workspaceDepsInstalled } = await import("../scripts/run-tests.mjs");
 
 /***
  * MARK: run-tests tests
@@ -218,21 +219,148 @@ describe("buildBranches", () => {
 		assert.deepEqual(skipped, []);
 	});
 
-	it("spawns Canary Tests last as npm run test:canary", () => {
+	it("spawns Canary Tests last through the quarantine wrapper (same canary-e2e suite)", () => {
 		const { branches } = buildBranches({ hasBash: true, hasDocker: true, hasDepcheck: true, nodeExec: "node", npmExec: "npm" });
 		assert.deepEqual(
 			branches.map((branch) => branch.name),
 			[...CANONICAL_NAMES.filter((name) => name !== "Canary Tests"), "Canary Tests"],
 		);
 		const canary = branches.at(-1);
-		assert.equal(canary.file, "npm");
-		assert.deepEqual(canary.args, ["run", "test:canary"]);
+		// The wrapper (scripts/canary-with-quarantine.mjs) runs the identical
+		// canary-e2e suite as `npm run test:canary` — preflight + playwright,
+		// retries: 0 — plus the infra-flake quarantine lane (task 44125086).
+		assert.equal(canary.file, "node");
+		assert.deepEqual(canary.args, ["scripts/canary-with-quarantine.mjs"]);
+		assert.equal(canary.env, undefined, "no verdict dir passed → no quarantine-dir env override");
 		assert.equal(canary.lowPriority, true);
 		assert.equal(canary.shell, undefined, "must not use a shell");
 		// The canary branch is minutes long and quiet mid-run: it carries its
 		// own honest hung-branch ceiling (25 min, exit 124 on breach) instead
-		// of leaving a wedged suite bounded only by silence thresholds.
+		// of leaving a wedged suite bounded only by silence thresholds. The
+		// ceiling also covers the wrapper's one failed-tests-only rerun.
 		assert.equal(canary.timeoutMs, 25 * 60 * 1000);
+	});
+
+	it("exports the gate's verdict dir to the Canary Tests branch as the quarantine dir", () => {
+		const { branches } = buildBranches({
+			hasBash: true,
+			hasDocker: true,
+			hasDepcheck: true,
+			withCanary: true,
+			verdictDir: "/tmp/verdict-123",
+			nodeExec: "node",
+			npmExec: "npm",
+		});
+		const canary = branches.find((branch) => branch.name === "Canary Tests");
+		// canary-quarantine.json must land next to verdict.json.
+		assert.deepEqual(canary.env, { KAINBAIN_CANARY_QUARANTINE_DIR: "/tmp/verdict-123" });
+	});
+
+	it("harness self-tests run the infra-flake signature and quarantine-lane suites", () => {
+		const { branches } = buildBranches({ hasBash: true, hasDocker: true, hasDepcheck: true, nodeExec: "node", npmExec: "npm" });
+		const selfTests = branches.find((branch) => branch.name === "Harness Self-Tests");
+		assert.ok(selfTests.args.some((arg) => arg.endsWith("infra-flakes.test.mjs")), "signature-classifier tests must stay in the gate");
+		assert.ok(selfTests.args.some((arg) => arg.endsWith("canary-quarantine.test.mjs")), "quarantine-lane tests must stay in the gate");
+	});
+});
+
+describe("RUNNER_TEST_SUITES / --print-runner-suites", () => {
+	it("the gate branch runs exactly buildRunnerSuiteArgs() (one call path, no second literal)", () => {
+		const { branches } = buildBranches({ hasBash: true, hasDocker: true, hasDepcheck: true, nodeExec: "node", npmExec: "npm" });
+		const runnerTests = branches.find((branch) => branch.name === "Unit Tests (runner)");
+		assert.deepEqual(runnerTests.args, buildRunnerSuiteArgs());
+		assert.deepEqual(buildRunnerSuiteArgs(), ["--test", ...RUNNER_TEST_SUITES]);
+	});
+
+	it("every suite named in RUNNER_TEST_SUITES exists on disk (a typo fails here, not in node --test)", () => {
+		// The on-disk pin above proves every file on disk is NAMED; this is
+		// the reverse direction — every name resolves — so a typo'd
+		// registration fails in Harness Self-Tests with the bad name, instead
+		// of surfacing later as a node --test "file not found" in two gates.
+		for (const suite of RUNNER_TEST_SUITES) {
+			/* eslint-disable security/detect-non-literal-fs-filename -- fixed repo-relative path under test */
+			const exists = fs.existsSync(path.join(path.resolve(import.meta.dirname, ".."), suite));
+			/* eslint-enable security/detect-non-literal-fs-filename */
+			assert.ok(
+				exists,
+				`${suite} is named in RUNNER_TEST_SUITES but missing on disk — fix the registration in scripts/run-tests.mjs`,
+			);
+		}
+	});
+
+	it("checkRunnerSuiteList accepts the real list and rejects malformed lists with a reason", () => {
+		// The print-mode guard, probed directly: publish.sh can only run
+		// what this checker passes, so every rejection shape is pinned here.
+		assert.deepEqual(checkRunnerSuiteList({ suitePaths: [...RUNNER_TEST_SUITES] }), { wellFormed: true, problem: null });
+		assert.deepEqual(checkRunnerSuiteList(), { wellFormed: true, problem: null }, "defaults to the single source");
+		const badLists = [
+			[], // empty: publish.sh must never run a vacuous node --test
+			["runner/"], // bare directory mis-resolves on current Node
+			["runner"], // bare directory without the slash
+			["runner/*.test.js"], // glob needs a shell; the gate never spawns one
+			["runner/harness*.test.js"], // partial glob, same hazard
+			["runner/sub/harness.test.js"], // nested path escapes the flat contract
+			["../runner/harness.test.js"], // parent escape
+			["/repo/runner/harness.test.js"], // absolute path
+			["runner/harness.test.mjs"], // wrong extension
+			["runner/my suite.test.js"], // spaces break shell expansions of the print output
+			["runner/harness.test.js", ""], // empty entry
+			["runner/harness.test.js", 42], // non-string entry
+			"runner/harness.test.js", // not a list at all
+		];
+		for (const suitePaths of badLists) {
+			const check = checkRunnerSuiteList({ suitePaths });
+			assert.equal(check.wellFormed, false, `${JSON.stringify(suitePaths)} must be rejected`);
+			assert.equal(typeof check.problem, "string", "rejection names the problem");
+			assert.ok(check.problem.length > 0, "rejection names the problem");
+		}
+	});
+
+	it("checkRunnerSuiteList stays silent on a repeated suite (wasteful, never under-tested)", () => {
+		const check = checkRunnerSuiteList({ suitePaths: ["runner/harness.test.js", "runner/harness.test.js"] });
+		assert.deepEqual(check, { wellFormed: true, problem: null });
+	});
+
+	it("print mode lists exactly the branch suites, one per line, exit 0", () => {
+		// The publish.sh derivation contract: stdout is the suite list and
+		// nothing else, so the shell can read it line by line.
+		const printed = spawnSync(process.execPath, ["scripts/run-tests.mjs", "--print-runner-suites"], {
+			cwd: path.resolve(import.meta.dirname, ".."),
+			encoding: "utf8",
+		});
+		assert.equal(printed.status, 0, printed.stderr);
+		assert.equal(printed.stderr, "", "print mode must be silent on stderr");
+		const { branches } = buildBranches({ hasBash: true, hasDocker: true, hasDepcheck: true, nodeExec: "node", npmExec: "npm" });
+		const runnerTests = branches.find((branch) => branch.name === "Unit Tests (runner)");
+		const expected = runnerTests.args.filter((arg) => arg.startsWith("runner/"));
+		assert.deepEqual(printed.stdout.trim().split("\n"), expected);
+		assert.ok(printed.stdout.endsWith("\n"), "trailing newline required");
+		for (const line of printed.stdout.trim().split("\n")) {
+			assert.match(line, /^runner\/[A-Za-z0-9._-]+\.test\.js$/, `extraneous stdout line: ${line}`);
+		}
+	});
+
+	it("print mode never emits a bare directory or a glob (explicit file list only)", () => {
+		const printed = spawnSync(process.execPath, ["scripts/run-tests.mjs", "--print-runner-suites"], {
+			cwd: path.resolve(import.meta.dirname, ".."),
+			encoding: "utf8",
+		});
+		assert.equal(printed.status, 0, printed.stderr);
+		for (const line of printed.stdout.trim().split("\n")) {
+			assert.notEqual(line, "runner/", "never a bare directory");
+			assert.notEqual(line, "runner", "never a bare directory");
+			assert.doesNotMatch(line, /[*?[]/, "never a glob");
+		}
+	});
+
+	it("print mode short-circuits the gate (no preamble, no side effects)", () => {
+		const printed = spawnSync(process.execPath, ["scripts/run-tests.mjs", "--print-runner-suites", "--no-canary"], {
+			cwd: path.resolve(import.meta.dirname, ".."),
+			encoding: "utf8",
+		});
+		assert.equal(printed.status, 0, printed.stderr);
+		assert.doesNotMatch(printed.stdout, /Starting full project verification/, "must not run the gate");
+		assert.deepEqual(printed.stdout.trim().split("\n"), [...RUNNER_TEST_SUITES]);
 	});
 });
 
