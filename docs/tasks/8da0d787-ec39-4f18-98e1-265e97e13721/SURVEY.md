@@ -49,7 +49,10 @@
         "I don't know"
       ],
       "required": false,
-      "showIf": { "questionId": "q2", "value": "Agent via the creating‑new‑tickets skill" }
+      "showIf": {
+        "questionId": "q2",
+        "value": "Agent via the creating‑new‑tickets skill"
+      }
     },
     {
       "id": "q4",
@@ -113,7 +116,10 @@
         "I don't know"
       ],
       "required": false,
-      "showIf": { "questionId": "q2", "value": "Agent via the creating‑new‑tickets skill" }
+      "showIf": {
+        "questionId": "q2",
+        "value": "Agent via the creating‑new‑tickets skill"
+      }
     },
     {
       "id": "q8",
@@ -163,6 +169,79 @@
       "showIf": null
     }
   ],
-  "answers": {}
+  "answers": {
+    "q1": {
+      "selected": [
+        "Task detail Description tab"
+      ],
+      "notes": ""
+    },
+    "q2": {
+      "selected": [
+        "Agent via the creating‑new‑tickets skill"
+      ],
+      "notes": ""
+    },
+    "q3": {
+      "selected": [
+        "I don't know"
+      ],
+      "notes": ""
+    },
+    "q4": {
+      "selected": [
+        "Opened the task detail page"
+      ],
+      "notes": ""
+    },
+    "q5": {
+      "selected": [
+        "Newlines stripped — whole ticket renders as one long paragraph (as in screenshot)",
+        "Headers (##, ###) missing or not rendered",
+        "Bullets / numbered lists collapsed into prose",
+        "Code blocks collapsed or lost",
+        "Tables collapsed or lost",
+        "Mermaid diagrams missing or not rendered",
+        "Title truncated or overflowing"
+      ],
+      "notes": "unsure if these things dont exist or are in some way removed. but id like them too"
+    },
+    "q6": {
+      "selected": [
+        "POST /tasks storage strips or collapses newlines"
+      ],
+      "notes": "Im suspecting a combination of the api request requiring some sort of coding stripping a lot of markdown out of it as it requires encoding to turn into an api request. As well as possibly lacking correct prompting in the skill"
+    },
+    "q7": {
+      "selected": [
+        "No — did not check"
+      ],
+      "notes": ""
+    },
+    "q8": {
+      "selected": [
+        "Most of the time"
+      ],
+      "notes": ""
+    },
+    "q9": {
+      "selected": [
+        "Headers (##, ###)",
+        "Bullets and numbered lists",
+        "Fenced code blocks",
+        "Tables",
+        "Mermaid diagrams",
+        "Images and file attachments",
+        "Bold / italic / inline code"
+      ],
+      "notes": ""
+    },
+    "q10": {
+      "selected": [
+        "Nothing tried yet"
+      ],
+      "notes": ""
+    }
+  }
 }
 ```
