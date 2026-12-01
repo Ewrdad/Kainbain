@@ -1441,9 +1441,11 @@ describe("git front-door surface contract", () => {
 		"drainGitLockRecoveries",
 		"ensureBranchCheckedOut",
 		"ensureGitIdentity",
+		"fetchBranchBestEffort",
 		"findSquashCommit",
 		"formatDirtyTreeRecoveryNotice",
 		"formatGitLockRecoveryNotice",
+		"getBranchTrackingState",
 		"getWorkingTreeStatus",
 		"git",
 		"hasCommits",
@@ -1474,7 +1476,7 @@ describe("git front-door surface contract", () => {
 		"withCheckedOutBranch",
 	];
 
-	it("exports exactly the 64 canonical public symbols", () => {
+	it("exports exactly the 66 canonical public symbols", () => {
 		expect(Object.keys(gitHelpers).sort()).toEqual(EXPECTED_EXPORTS);
 	});
 

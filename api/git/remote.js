@@ -1,5 +1,5 @@
 import { git } from "./exec.js";
-import { _assertValidBranchName } from "./validation.js";
+import { _assertValidBranchName, isValidBranchName } from "./validation.js";
 import { currentBranch, hasCommits, isGitRepository } from "./status.js";
 import { defaultBranch } from "./branch.js";
 import { getWorkingTreeStatus } from "./workingTreeStatus.js";
@@ -80,6 +80,158 @@ export async function pushBranchIfRemote(projectCwd, branch, opts = {}) {
 	return { pushed: true, skipped: null };
 }
 
+
+/***
+ * MARK: fetchBranchBestEffort
+ * @description Refreshes one branch's remote-tracking ref
+ *   (`refs/remotes/<remote>/<branch>`) with an explicit refspec fetch, so a
+ *   caller can read Runner-pushed commits without touching anything else.
+ *   Updates tracking refs only: never moves `refs/heads/*`, never merges,
+ *   never touches the worktree (no --prune: deleting tracking refs is beyond
+ *   the minimal read-freshness exception). Never throws: missing remotes,
+ *   invalid names, fetch failures, and timeouts all resolve to a skipped
+ *   result so user-facing GETs degrade to the local review instead of 500ing.
+ * @example await fetchBranchBestEffort('/repo', 'kb/task-1') => { fetched: true, skipped: null, ... }
+ * @param {string} projectCwd - Working directory for the command.
+ * @param {string} branch - Branch whose tracking ref should refresh.
+ * @param {Object} [opts]
+ * @param {string} [opts.remote='origin'] - Remote name to fetch from.
+ * @param {number} [opts.timeout=15000] - Fetch command timeout in ms. Short
+ *   on purpose: review is a user-facing GET, so a wedged fetch must fail
+ *   fast into the local fallback, not park the page.
+ * @returns {Promise<{fetched: boolean, skipped: string|null, remote: string, branch: string, detail: string|null}>}
+ ***/
+export async function fetchBranchBestEffort(projectCwd, branch, opts = {}) {
+	const remote =
+		typeof opts.remote === "string" && opts.remote.trim()
+			? opts.remote.trim()
+			: "origin";
+	const timeout =
+		typeof opts.timeout === "number" && opts.timeout > 0 ? opts.timeout : 15000;
+	const done = (partial) => ({
+		fetched: false,
+		skipped: null,
+		remote,
+		branch: typeof branch === "string" ? branch : String(branch),
+		detail: null,
+		...partial,
+	});
+	try {
+		if (!isValidBranchName(branch)) {
+			return done({
+				skipped: "bad-branch",
+				detail: `invalid branch name '${String(branch)}'`,
+			});
+		}
+		if (/^-/.test(remote) || /[\s\\'"`$]/.test(remote) || remote.length > 255) {
+			return done({ skipped: "bad-remote", detail: `invalid remote name '${remote}'` });
+		}
+		if (!(await hasRemote(projectCwd, remote))) {
+			return done({ skipped: "no-remote" });
+		}
+		// Explicit refspec, not `fetch <remote> <branch>`: the short form only
+		// refreshes FETCH_HEAD when remote.origin.fetch is narrowed, while
+		// the refspec always updates the tracking ref (R1 spike).
+		await git(
+			projectCwd,
+			["fetch", remote, `refs/heads/${branch}:refs/remotes/${remote}/${branch}`],
+			{ timeout },
+		);
+		return done({ fetched: true });
+	} catch (e) {
+		return done({ skipped: "fetch-failed", detail: e?.message || String(e) });
+	}
+}
+
+/***
+ * MARK: getBranchTrackingState
+ * @description Compares a local branch tip with its remote-tracking tip
+ *   without moving anything: resolves both SHAs and counts each side's
+ *   unique commits (`git rev-list --count`). A missing ref resolves to null
+ *   (not an error): Runner-pushed work exists while the backend never
+ *   created the branch, and unpushed work exists without any tracking ref.
+ *   Never throws: every failure mode resolves to null SHAs and zero counts
+ *   so callers fail closed to the local-only review.
+ * @example await getBranchTrackingState('/repo', 'kb/task-1') => { localSha: 'abc…', trackingSha: 'def…', remoteAhead: 1, localAhead: 0 }
+ * @param {string} projectCwd - Working directory for the commands.
+ * @param {string} branch - Local branch name to compare.
+ * @param {Object} [opts]
+ * @param {string} [opts.remote='origin'] - Remote owning the tracking ref.
+ * @param {number} [opts.timeout=15000] - Per-command timeout in ms.
+ * @returns {Promise<{localSha: string|null, trackingSha: string|null, remoteAhead: number, localAhead: number}>}
+ ***/
+export async function getBranchTrackingState(projectCwd, branch, opts = {}) {
+	const remote =
+		typeof opts.remote === "string" && opts.remote.trim()
+			? opts.remote.trim()
+			: "origin";
+	const timeout =
+		typeof opts.timeout === "number" && opts.timeout > 0 ? opts.timeout : 15000;
+	const empty = () => ({
+		localSha: null,
+		trackingSha: null,
+		remoteAhead: 0,
+		localAhead: 0,
+	});
+	try {
+		if (!isValidBranchName(branch)) return empty();
+		if (/^-/.test(remote) || /[\s\\'"`$]/.test(remote) || remote.length > 255) {
+			return empty();
+		}
+		let localSha = null;
+		try {
+			const { stdout } = await git(
+				projectCwd,
+				["rev-parse", "--verify", `refs/heads/${branch}`],
+				{ timeout },
+			);
+			localSha = String(stdout).trim() || null;
+		} catch {
+			localSha = null;
+		}
+		let trackingSha = null;
+		try {
+			const { stdout } = await git(
+				projectCwd,
+				["rev-parse", "--verify", `refs/remotes/${remote}/${branch}`],
+				{ timeout },
+			);
+			trackingSha = String(stdout).trim() || null;
+		} catch {
+			trackingSha = null;
+		}
+		if (!localSha || !trackingSha || localSha === trackingSha) {
+			return { ...empty(), localSha, trackingSha };
+		}
+		let remoteAhead = 0;
+		try {
+			const { stdout } = await git(
+				projectCwd,
+				["rev-list", "--count", `${localSha}..${trackingSha}`],
+				{ timeout },
+			);
+			const n = Number.parseInt(String(stdout).trim(), 10);
+			remoteAhead = Number.isInteger(n) && n >= 0 ? n : 0;
+		} catch {
+			remoteAhead = 0;
+		}
+		let localAhead = 0;
+		try {
+			const { stdout } = await git(
+				projectCwd,
+				["rev-list", "--count", `${trackingSha}..${localSha}`],
+				{ timeout },
+			);
+			const n = Number.parseInt(String(stdout).trim(), 10);
+			localAhead = Number.isInteger(n) && n >= 0 ? n : 0;
+		} catch {
+			localAhead = 0;
+		}
+		return { localSha, trackingSha, remoteAhead, localAhead };
+	} catch {
+		return empty();
+	}
+}
 
 /***
  * MARK: convergeDivergedBranch

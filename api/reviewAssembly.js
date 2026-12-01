@@ -4,7 +4,10 @@
  *   branch metadata, merge-base diff, commit list, ahead/behind counts, and
  *   sidecar review comments. Implements the plan's D2 snapshot rule (a
  *   checkpoint commit is only made when the shared worktree is on the task
- *   branch) and never checks out or mutates refs to compute a diff.
+ *   branch) and never checks out or mutates refs to compute a diff — except
+ *   one deliberate, minimal exception: a best-effort fetch that refreshes
+ *   only `refs/remotes/*` so Runner-pushed commits (Track A) are visible.
+ *   Local `refs/heads/*`, merges, and the working tree are never touched.
  * @example buildTaskReview({ projectStore, taskStore }, cwd, 'proj-1', 'task-1')
  ***/
 
@@ -30,6 +33,11 @@ import {
 // api/work/taskBaseBranch.js): the barrel is mocked out in unit tests and
 // those mocks do not carry pure helpers.
 import { isValidBranchName } from "./git/validation.js";
+// Same for the Track A remote helpers: imported from the defining module so
+// the unit-test barrel mock needs no new entries. Both are best-effort and
+// fail closed to the local-only review (no-remote / missing-ref / failure),
+// which is exactly the legacy behaviour the unit suite locks in.
+import { fetchBranchBestEffort, getBranchTrackingState } from "./git/remote.js";
 import { config } from "./config.js";
 import {
 	isReviewDiffPreserved,
@@ -108,6 +116,50 @@ export async function resolveReviewBase(projectCwd, taskBranch, opts = {}) {
 		baseBranch = null;
 	}
 	return baseBranch;
+}
+
+/***
+ * MARK: resolveReviewHead
+ * @description Chooses the diff head for the review: the task branch itself,
+ *   or its `origin/<branch>` tracking ref when the remote carries commits
+ *   the local ref lacks. Win rule (survey q4): the tracking ref wins when it
+ *   resolves AND is strictly ahead of local (`remoteAhead > 0`, which also
+ *   covers divergence — local-only commits stay reachable on the local ref,
+ *   they are just not shown). Equal/behind/missing tracking keeps the local
+ *   head; a missing local ref with a live tracking ref renders from the
+ *   tracking ref instead of the missing-branch empty state. Never throws
+ *   (any probe failure fails closed to the local head) and never moves refs.
+ *   Deliberately NOT `syncBranchWithUpstream`: that helper merges when the
+ *   branch is checked out, which would mutate the shared tree from a GET.
+ * @example await resolveReviewHead('/repo', 'kb/task-1', { localKnown: true }) => 'origin/kb/task-1'
+ * @param {string} projectCwd - Managed project working directory.
+ * @param {string} taskBranch - The task's branch name.
+ * @param {Object} [opts]
+ * @param {boolean} [opts.localKnown] - Whether refs/heads/<branch> exists.
+ * @returns {Promise<string|null>} Head ref for the diff, or null when
+ *   neither the local branch nor its tracking ref exists.
+ ***/
+export async function resolveReviewHead(projectCwd, taskBranch, opts = {}) {
+	const localKnown = opts.localKnown === true;
+	if (!taskBranch || !isValidBranchName(taskBranch)) {
+		return null;
+	}
+	let tracking = null;
+	try {
+		tracking = await getBranchTrackingState(projectCwd, taskBranch);
+	} catch {
+		tracking = null;
+	}
+	const trackingSha = tracking?.trackingSha || null;
+	const remoteAhead =
+		typeof tracking?.remoteAhead === "number" ? tracking.remoteAhead : 0;
+	if (!localKnown) {
+		return trackingSha ? `origin/${taskBranch}` : null;
+	}
+	if (trackingSha && remoteAhead > 0) {
+		return `origin/${taskBranch}`;
+	}
+	return taskBranch;
 }
 
 /***
@@ -288,8 +340,9 @@ async function buildPreservedReview({
  * @description Gathers the git state for the task branch vs the task's
  *   pipeline base branch: checkpoint snapshot (D2), merge-base diff files with per-file
  *   patches (size-capped), commit list (newest-first, D8), ahead/behind counts.
- *   Read-only w.r.t. refs — the only mutation is the idempotent snapshot
- *   commit when the worktree sits on the task branch and is dirty.
+ *   Read-only w.r.t. refs — the only mutations are the idempotent snapshot
+ *   commit when the worktree sits on the task branch and is dirty, plus a
+ *   best-effort fetch that refreshes only `refs/remotes/*` (Track A).
  * @example buildTaskReview(deps, project.cwd, 'proj-1', 'task-1') => { ...review }
  * @param {Object} deps - { projectStore, taskStore, eventBridge? }
  * @param {string} projectCwd - Managed project working directory.
@@ -327,6 +380,19 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	}
 
 	const taskBranch = task.branch;
+	// Track A: refresh the task branch's tracking ref BEFORE resolving the
+	// head, so Runner-pushed commits are visible to this review. Best-effort
+	// by design (survey q3): any failure silently keeps the local-only
+	// review. Updates refs/remotes/* only — never moves local refs, never
+	// merges, never touches the tree.
+	if (taskBranch) {
+		try {
+			await fetchBranchBestEffort(projectCwd, taskBranch);
+		} catch {
+			// Unreachable in practice (the helper never throws); belt and
+			// suspenders so a review GET can never 500 on a fetch.
+		}
+	}
 	// The task's pipeline base (pinned snapshot first) is the diff base;
 	// the resolver falls back to the repo default when unconfigured.
 	const pinnedBase = (
@@ -336,9 +402,17 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	const baseline = isValidReviewBaseline(task.reviewBaseline)
 		? task.reviewBaseline
 		: null;
-	const branchKnown =
+	const localKnown =
 		taskBranch && (await branchExists(projectCwd, taskBranch));
-	if (!branchKnown) {
+	// Remote-aware head: origin/<branch> when it carries commits the local
+	// ref lacks (ahead or diverged), else the local branch. Null only when
+	// neither copy exists — the missing-branch empty state below.
+	const headRef = taskBranch
+		? await resolveReviewHead(projectCwd, taskBranch, {
+				localKnown: Boolean(localKnown),
+			})
+		: null;
+	if (!headRef) {
 		// The frozen baseline still renders when the task branch itself is
 		// gone (e.g. deleted post-merge) — that is the point of preserving
 		// it. Without preservation, today's empty state applies unchanged.
@@ -449,7 +523,9 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	}
 
 	const baseSha = await resolveSha(projectCwd, baseBranch).catch(() => null);
-	const headSha = await resolveSha(projectCwd, taskBranch).catch(() => null);
+	// headSha follows the DISPLAYED head (local or tracking), so comment
+	// anchors key off the commits the reviewer actually sees.
+	const headSha = await resolveSha(projectCwd, headRef).catch(() => null);
 	if (!baseSha || !headSha) {
 		return emptyReview(task, {
 			branchSupported: true,
@@ -458,7 +534,7 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	}
 
 	const live = {
-		...(await loadDiffSection(projectCwd, baseBranch, taskBranch)),
+		...(await loadDiffSection(projectCwd, baseBranch, headRef)),
 		baseSha,
 		headSha,
 	};

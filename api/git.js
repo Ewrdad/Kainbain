@@ -97,4 +97,6 @@ export {
 	hasRemote,
 	pushBranchIfRemote,
 	syncDefaultBranchToRemote,
+	fetchBranchBestEffort,
+	getBranchTrackingState,
 } from "./git/remote.js";

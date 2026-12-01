@@ -6,7 +6,12 @@ vi.mock("node:child_process", () => ({
 	spawn: (...args) => spawnMock(...args),
 }));
 
-import { hasRemote, pushBranchIfRemote } from "./remote.js";
+import {
+	hasRemote,
+	pushBranchIfRemote,
+	fetchBranchBestEffort,
+	getBranchTrackingState,
+} from "./remote.js";
 import { GitError } from "./errors.js";
 
 /***
@@ -159,5 +164,198 @@ describe("pushBranchIfRemote", () => {
 			GitError,
 		);
 		expect(spawnMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("fetchBranchBestEffort", () => {
+	beforeEach(() => {
+		spawnMock.mockReset();
+	});
+
+	it("skips without fetching when no remote exists", async () => {
+		const calls = [];
+		spawnMock.mockImplementation((cmd, args) => {
+			calls.push([...args]);
+			return fakeChildFromResponse({ code: 128, stderr: "fatal: No such remote" });
+		});
+		const res = await fetchBranchBestEffort("/repo", "kb/task-1");
+		expect(res).toMatchObject({ fetched: false, skipped: "no-remote" });
+		expect(calls.some((a) => a[0] === "fetch")).toBe(false);
+	});
+
+	it("skips invalid branch names without spawning", async () => {
+		const res = await fetchBranchBestEffort("/repo", "--force");
+		expect(res).toMatchObject({ fetched: false, skipped: "bad-branch" });
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
+	it("skips invalid remote names without spawning", async () => {
+		const res = await fetchBranchBestEffort("/repo", "kb/task-1", {
+			remote: "--upload-pack=touch",
+		});
+		expect(res).toMatchObject({ fetched: false, skipped: "bad-remote" });
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
+	it("fetches with an explicit refspec so the tracking ref always updates", async () => {
+		const calls = [];
+		spawnMock.mockImplementation((cmd, args) => {
+			calls.push([...args]);
+			if (args[0] === "remote") return fakeChildFromResponse({ stdout: "/tmp/r.git" });
+			return fakeChildFromResponse({ stdout: "" });
+		});
+		const res = await fetchBranchBestEffort("/repo", "kb/task-1");
+		expect(res).toMatchObject({ fetched: true, skipped: null });
+		expect(calls).toContainEqual([
+			"fetch",
+			"origin",
+			"refs/heads/kb/task-1:refs/remotes/origin/kb/task-1",
+		]);
+	});
+
+	it("resolves fetch-failed instead of throwing when the fetch fails", async () => {
+		spawnMock.mockImplementation((cmd, args) => {
+			if (args[0] === "remote") return fakeChildFromResponse({ stdout: "/tmp/r.git" });
+			return fakeChildFromResponse({ code: 128, stderr: "fatal: Could not read from remote" });
+		});
+		const res = await fetchBranchBestEffort("/repo", "kb/task-1");
+		expect(res.fetched).toBe(false);
+		expect(res.skipped).toBe("fetch-failed");
+		expect(res.detail).toMatch(/Could not read from remote/);
+	});
+
+	it("resolves fetch-failed when the fetch times out", async () => {
+		const hangingChild = () => ({
+			pid: 4242,
+			stdout: { on: () => {} },
+			stderr: { on: () => {} },
+			on: () => {},
+			kill: vi.fn(),
+		});
+		spawnMock.mockImplementation((cmd, args) => {
+			if (args[0] === "remote") return fakeChildFromResponse({ stdout: "/tmp/r.git" });
+			return hangingChild();
+		});
+		const res = await fetchBranchBestEffort("/repo", "kb/task-1", { timeout: 50 });
+		expect(res).toMatchObject({ fetched: false, skipped: "fetch-failed" });
+		expect(res.detail).toMatch(/timed out/);
+	});
+});
+
+describe("getBranchTrackingState", () => {
+	const LOCAL = "a".repeat(40);
+	const TRACKING = "b".repeat(40);
+
+	beforeEach(() => {
+		spawnMock.mockReset();
+	});
+
+	function route({ local = LOCAL, tracking = TRACKING, remoteAhead = 0, localAhead = 0 } = {}) {
+		const calls = [];
+		spawnMock.mockImplementation((cmd, args) => {
+			calls.push([...args]);
+			if (args[0] === "rev-parse" && args[2] === "refs/heads/kb/task-1") {
+				return local
+					? fakeChildFromResponse({ stdout: `${local}\n` })
+					: fakeChildFromResponse({ code: 128, stderr: "fatal: unknown revision" });
+			}
+			if (args[0] === "rev-parse" && args[2] === "refs/remotes/origin/kb/task-1") {
+				return tracking
+					? fakeChildFromResponse({ stdout: `${tracking}\n` })
+					: fakeChildFromResponse({ code: 128, stderr: "fatal: unknown revision" });
+			}
+			if (args[0] === "rev-list" && args[2] === `${local}..${tracking}`) {
+				return fakeChildFromResponse({ stdout: `${remoteAhead}\n` });
+			}
+			if (args[0] === "rev-list" && args[2] === `${tracking}..${local}`) {
+				return fakeChildFromResponse({ stdout: `${localAhead}\n` });
+			}
+			return fakeChildFromResponse({ code: 128, stderr: "fatal: unexpected" });
+		});
+		return calls;
+	}
+
+	it("returns an empty state for invalid branch names without spawning", async () => {
+		const state = await getBranchTrackingState("/repo", "--force");
+		expect(state).toEqual({
+			localSha: null,
+			trackingSha: null,
+			remoteAhead: 0,
+			localAhead: 0,
+		});
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
+	it("returns an empty state for invalid remote names without spawning", async () => {
+		const state = await getBranchTrackingState("/repo", "kb/task-1", {
+			remote: "with space",
+		});
+		expect(state.trackingSha).toBeNull();
+		expect(state.remoteAhead).toBe(0);
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
+	it("reports a missing tracking ref with zero counts", async () => {
+		route({ tracking: null });
+		const state = await getBranchTrackingState("/repo", "kb/task-1");
+		expect(state).toEqual({
+			localSha: LOCAL,
+			trackingSha: null,
+			remoteAhead: 0,
+			localAhead: 0,
+		});
+	});
+
+	it("reports a missing local ref with zero counts", async () => {
+		route({ local: null });
+		const state = await getBranchTrackingState("/repo", "kb/task-1");
+		expect(state).toEqual({
+			localSha: null,
+			trackingSha: TRACKING,
+			remoteAhead: 0,
+			localAhead: 0,
+		});
+	});
+
+	it("skips the rev-list probes when both tips are equal", async () => {
+		const calls = route({ local: LOCAL, tracking: LOCAL });
+		const state = await getBranchTrackingState("/repo", "kb/task-1");
+		expect(state).toEqual({
+			localSha: LOCAL,
+			trackingSha: LOCAL,
+			remoteAhead: 0,
+			localAhead: 0,
+		});
+		expect(calls.some((a) => a[0] === "rev-list")).toBe(false);
+	});
+
+	it("counts each side's unique commits when diverged", async () => {
+		route({ remoteAhead: 3, localAhead: 1 });
+		const state = await getBranchTrackingState("/repo", "kb/task-1");
+		expect(state).toEqual({
+			localSha: LOCAL,
+			trackingSha: TRACKING,
+			remoteAhead: 3,
+			localAhead: 1,
+		});
+	});
+
+	it("fails closed to zero counts when rev-list is unreadable", async () => {
+		spawnMock.mockImplementation((cmd, args) => {
+			if (args[0] === "rev-parse" && args[2] === "refs/heads/kb/task-1") {
+				return fakeChildFromResponse({ stdout: `${LOCAL}\n` });
+			}
+			if (args[0] === "rev-parse") {
+				return fakeChildFromResponse({ stdout: `${TRACKING}\n` });
+			}
+			return fakeChildFromResponse({ code: 128, stderr: "fatal: bad revision" });
+		});
+		const state = await getBranchTrackingState("/repo", "kb/task-1");
+		expect(state).toEqual({
+			localSha: LOCAL,
+			trackingSha: TRACKING,
+			remoteAhead: 0,
+			localAhead: 0,
+		});
 	});
 });
