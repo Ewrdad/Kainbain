@@ -123,10 +123,16 @@ export function resolveMuseMspSettings(deps = {}) {
  * @param {Object} opts
  * @param {string} opts.workspaceDir - Absolute project workspace root (pinned per session).
  * @param {string|null} [opts.modelId] - Model pinned on the host (null = host default).
+ * @param {"on"|"off"|null} [opts.contributorMode] - Optional per-host contributor mode override.
  * @param {Object} [opts.settings] - Explicit settings (bin, yolo, trustWorkspace, noSessionLog, provider, extraArgs).
  * @returns {Object} { command, args, workspaceRoot, env, settings }.
  ***/
-export function buildMuseServeSpawnPlan({ workspaceDir, modelId = null, settings = {} } = {}) {
+export function buildMuseServeSpawnPlan({
+	workspaceDir,
+	modelId = null,
+	contributorMode = null,
+	settings = {},
+} = {}) {
 	if (!workspaceDir || typeof workspaceDir !== "string") {
 		throw new Error(
 			"buildMuseServeSpawnPlan requires an absolute workspaceDir (muse sessions are pinned to the project workspace)",
@@ -139,7 +145,16 @@ export function buildMuseServeSpawnPlan({ workspaceDir, modelId = null, settings
 	if (modelId) args.push("--model", String(modelId));
 	if (resolved.noSessionLog) args.push("--no-session-log");
 	if (resolved.trustWorkspace) args.push("--trust-workspace");
-	for (const token of parseMuseServeExtraArgs(resolved.extraArgs)) args.push(token);
+	const extraTokens = parseMuseServeExtraArgs(resolved.extraArgs);
+	for (const token of extraTokens) args.push(token);
+	if (
+		(contributorMode === "on" || contributorMode === "off") &&
+		!extraTokens.some(
+			(token) => token === "--contributor-mode" || token.startsWith("--contributor-mode="),
+		)
+	) {
+		args.push("--contributor-mode", contributorMode);
+	}
 
 	// Sandbox posture is fixed for the host's lifetime; --disable-sandbox
 	// carries the same provenance rule as exec's --yolo (explicit opt-in only).
