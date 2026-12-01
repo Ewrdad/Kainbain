@@ -221,10 +221,15 @@ new ids.
 ## Dated exceptions (all carry reason + expiry in the allowlist)
 
 - Build warnings: none.
-- Audit: `#1243084` happy-dom via frontend devDependency for Vitest testing
-  only — expires 2027-01-05. The brace-expansion (#1240103/#1240107/#1240111)
-  and undici (#1243077/#1243080/#1243112) exceptions were removed 2026-10-25
-  when the underlying copies were patched (rows 7, 19).
+- Audit: none. The happy-dom exception (#1243084) was removed 2026-12-01
+  when the advisory stopped matching any finding; the brace-expansion
+  (#1240103/#1240107/#1240111) and undici (#1243077/#1243080/#1243112)
+  exceptions were removed 2026-10-25 when the underlying copies were
+  patched (rows 7, 19). The cross-spawn (#1250823), minimatch
+  (#1251016/#1251034/#1251035), ws (#1251030), and react-router
+  (#1250826/#1250828) findings from 2026-12-01 were fixed by updating to
+  patched copies (cross-spawn 7.1.2 via api override, minimatch 11.0.10,
+  ws 8.23.1, react-router 7.18.7) instead of allowlisting.
 - Majors: React 19, react-router 8, tailwindcss 4 — revisit by 2027-01-05 or
   when the current major goes EOL, whichever first. (pi-coding-agent 1.x
   landed 2026-10-25 at 1.2.0, row 19.)
