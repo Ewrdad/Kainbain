@@ -22,6 +22,7 @@ const gitState = vi.hoisted(() => ({
 	defaultBranch: "main",
 	defaultBranchError: false,
 	contained: false,
+	contentLanded: false,
 }));
 
 const diffState = vi.hoisted(() => ({
@@ -58,6 +59,7 @@ vi.mock("./git.js", () => ({
 		return gitState.defaultBranch;
 	}),
 	isBranchMergedInto: vi.fn(async () => gitState.contained),
+	isBranchContentLanded: vi.fn(async () => gitState.contentLanded),
 }));
 
 vi.mock("./reviewDiff.js", () => ({
@@ -131,6 +133,7 @@ beforeEach(() => {
 		defaultBranch: "main",
 		defaultBranchError: false,
 		contained: false,
+		contentLanded: false,
 	});
 	Object.assign(diffState, {
 		patch: "@@ -1,3 +1,3 @@\n context",
@@ -561,5 +564,29 @@ describe("buildTaskReview contained-in-base message (S2 2a)", () => {
 		expect(review.commits).toEqual([]);
 		expect(review.aheadBy).toBe(0);
 		expect(review.baseFallback).toBe(false);
+	});
+
+	it("reports the same reason for a squash landing (content, no ancestry)", async () => {
+		gitState.contained = false;
+		gitState.contentLanded = true;
+		const review = await buildTaskReview(depsWith(), "/cwd", "proj-1", "task-1");
+		expect(review.branchSupported).toBe(true);
+		expect(review.baseBranch).toBe("main");
+		expect(review.reason).toBe(
+			"task branch is already contained in base branch 'main'",
+		);
+		expect(review.files).toEqual([]);
+		expect(review.aheadBy).toBe(0);
+	});
+
+	it("treats a null options bag as no pinned base", async () => {
+		const info = await resolveReviewBaseInfo("/cwd", "kb/task-1", null);
+		expect(info).toEqual({
+			base: "main",
+			intendedBase: null,
+			baseFallback: false,
+			source: "default",
+			note: null,
+		});
 	});
 });

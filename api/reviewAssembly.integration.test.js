@@ -143,6 +143,29 @@ describe("reviewAssembly preserved diff after merge", () => {
 		);
 	});
 
+	it("names the base when the task branch landed via squash merge (2a content)", async () => {
+		commitFile(dir, "kb/task-1", "task.txt", "task\n", "task work");
+		git(dir, "checkout", "main");
+		git(dir, "merge", "--squash", "kb/task-1");
+		git(dir, "commit", "-m", "squash land task");
+		// No shared ancestry left, but merging would change nothing: the
+		// review says so instead of re-showing already-landed changes.
+		const review = await buildTaskReview(
+			makeDeps(project, task),
+			dir,
+			"proj-1",
+			"task-1",
+		);
+		expect(review.branchSupported).toBe(true);
+		expect(review.baseBranch).toBe("main");
+		expect(review.files).toEqual([]);
+		expect(review.commits).toEqual([]);
+		expect(review.aheadBy).toBe(0);
+		expect(review.reason).toBe(
+			"task branch is already contained in base branch 'main'",
+		);
+	});
+
 	it("keeps the merged change visible when preservation is on", async () => {
 		const preMergeMain = rev(dir, "main");
 		const headSha = commitFile(

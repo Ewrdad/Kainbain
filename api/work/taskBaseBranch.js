@@ -9,10 +9,11 @@ import {
 	isGitRepository,
 	pushBranchIfRemote,
 } from "../git.js";
-// Pure validation comes from the defining module, not the git barrel: the
-// barrel is mocked out in unit tests (which never run real git) and those
-// mocks do not carry pure helpers, so a barrel import would resolve to
-// undefined and fail every lookup that validates a name.
+// Pure validation comes from the module that defines it, not the shared git
+// helpers module: the shared module is mocked out in unit tests (which never
+// run real git) and those mocks do not carry pure helpers, so importing
+// validation from there would resolve to undefined and fail every lookup
+// that validates a name.
 import { isValidBranchName } from "../git/validation.js";
 
 /***

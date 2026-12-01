@@ -28,10 +28,11 @@ import {
 	git,
 	hasRemote,
 	isBranchMergedInto,
+	isBranchContentLanded,
 } from "./git.js";
-// Pure validation comes from the defining module, not the git barrel (see
-// api/work/taskBaseBranch.js): the barrel is mocked out in unit tests and
-// those mocks do not carry pure helpers.
+// Pure validation comes from the module that defines it, not the shared git
+// helpers module (see api/work/taskBaseBranch.js): the shared module is
+// mocked out in unit tests and those mocks do not carry pure helpers.
 import { isValidBranchName } from "./git/validation.js";
 import { config } from "./config.js";
 import {
@@ -48,16 +49,17 @@ import { docsTasksIgnorePath } from "./docsPath.js";
 import { isTaskFilePath } from "./work/isTaskFilePath.js";
 
 /***
- * MARK: emptyReview
+ * MARK: buildEmptyReview
  * @description Builds the documented empty-state payload (plan §4.2) used when
  *   branch support is off, the repo is missing or unborn, or the task branch
  *   does not exist yet. Always HTTP 200 with `branchSupported`/`reason` so the
  *   UI can render an explanatory empty state instead of an error.
+ * @example buildEmptyReview(task, { branchSupported: true, reason: 'No base branch available to diff against yet' }) => { branchSupported: true, reason: '…', files: [], … }
  * @param {Object} task
  * @param {Object} extra - { branchSupported, reason, baseBranch }
  * @returns {Object} Empty review payload.
  ***/
-function emptyReview(task, { branchSupported, reason, baseBranch = null }) {
+function buildEmptyReview(task, { branchSupported, reason, baseBranch = null }) {
 	return {
 		task,
 		branch: task?.branch || null,
@@ -123,7 +125,9 @@ async function resolveDefaultReviewBase(projectCwd, taskBranch) {
  ***/
 export async function resolveReviewBaseInfo(projectCwd, taskBranch, opts = {}) {
 	const none = { baseFallback: false, source: "default", note: null };
-	const preferred = normalizeBaseBranchName(opts.baseBranch);
+	// A null options bag means "no preference" — same as omitting it, never a
+	// crash. (Default parameters only cover `undefined`.)
+	const preferred = normalizeBaseBranchName(opts?.baseBranch);
 	if (preferred && isValidBranchName(preferred) && preferred !== taskBranch) {
 		let localExists = false;
 		try {
@@ -246,19 +250,19 @@ export async function resolveReviewBase(projectCwd, taskBranch, opts = {}) {
 }
 
 /***
- * MARK: baseFallbackPayloadFields
+ * MARK: buildBaseFallbackPayloadFields
  * @description Builds the base-resolution diagnostic fields for every
  *   non-empty review payload: always `baseFallback` (boolean) +
  *   `intendedBase` (name or null), plus a human-readable `baseFallbackNote`
  *   when the pipeline's intended base was missing and the repo default is
  *   shown instead, or `baseNote` for read-only remote-tip information
  *   (remote-ahead / remote-ref diffing). Empty-state payloads omit these
- *   fields entirely (see `emptyReview`).
- * @example baseFallbackPayloadFields({ baseFallback: true, intendedBase: 'feature/x', note: '…' }) => { baseFallback: true, intendedBase: 'feature/x', baseFallbackNote: '…' }
+ *   fields entirely (see `buildEmptyReview`).
+ * @example buildBaseFallbackPayloadFields({ baseFallback: true, intendedBase: 'feature/x', note: '…' }) => { baseFallback: true, intendedBase: 'feature/x', baseFallbackNote: '…' }
  * @param {Object|null} [baseInfo] - The `resolveReviewBaseInfo` result.
  * @returns {Object} Fields to spread into the payload.
  ***/
-function baseFallbackPayloadFields(baseInfo) {
+function buildBaseFallbackPayloadFields(baseInfo) {
 	const fields = {
 		baseFallback: baseInfo?.baseFallback === true,
 		intendedBase: baseInfo?.intendedBase || null,
@@ -269,6 +273,36 @@ function baseFallbackPayloadFields(baseInfo) {
 		fields.baseNote = baseInfo.note;
 	}
 	return fields;
+}
+
+/***
+ * MARK: readContainedInBase
+ * @description Tells whether the task branch already lives inside the base
+ *   branch, so the review can say so instead of rendering a blank view.
+ *   Checks ancestry first (a regular merge) and then content (a squash
+ *   landing leaves no shared ancestry, but merging would change nothing).
+ *   Both checks fail closed to false — without proof the branch reads as
+ *   unmerged, never as an error, and this helper never throws.
+ * @example await readContainedInBase({ projectCwd: '/repo', baseBranch: 'main', taskBranch: 'kb/task-1' }) => false
+ * @param {Object} args
+ * @param {string} args.projectCwd - Managed project working directory.
+ * @param {string} args.baseBranch - Resolved diff base (a local or origin/ ref).
+ * @param {string} args.taskBranch - The task's branch name.
+ * @returns {Promise<boolean>} True when the branch is contained in the base.
+ ***/
+async function readContainedInBase({ projectCwd, baseBranch, taskBranch }) {
+	try {
+		if ((await isBranchMergedInto(projectCwd, baseBranch, taskBranch)) === true) {
+			return true;
+		}
+	} catch {
+		// Ancestry unreadable — fall through to the content check below.
+	}
+	try {
+		return (await isBranchContentLanded(projectCwd, baseBranch, taskBranch)) === true;
+	} catch {
+		return false;
+	}
 }
 
 /***
@@ -355,7 +389,7 @@ async function buildPreservedReview({
 	snapshotCommitted,
 	project,
 }) {
-	const baseFields = baseFallbackPayloadFields(baseInfo);
+	const baseFields = buildBaseFallbackPayloadFields(baseInfo);
 	let frozen = null;
 	try {
 		frozen = await loadDiffSection(projectCwd, baseline.baseSha, baseline.headSha);
@@ -399,7 +433,7 @@ async function buildPreservedReview({
 					"The preserved merge diff is unavailable (history pruned); showing the live diff instead.",
 			};
 		}
-		return emptyReview(task, {
+		return buildEmptyReview(task, {
 			branchSupported: true,
 			reason: "The agent has not created any changes on the task branch yet",
 			baseBranch,
@@ -453,7 +487,8 @@ async function buildPreservedReview({
  * @description Gathers the git state for the task branch vs the task's
  *   pipeline base branch: checkpoint snapshot (D2), merge-base diff files with per-file
  *   patches (size-capped), commit list (newest-first, D8), ahead/behind counts.
- *   When the task branch is already contained in the base, the payload carries
+ *   When the task branch is already contained in the base (regular merge by
+ *   ancestry, squash landing by content), the payload carries
  *   the explicit reason "task branch is already contained in base branch
  *   '<base>'" instead of a blank generic view. Every non-empty payload also
  *   reports base resolution (`baseFallback`/`intendedBase`, plus
@@ -483,7 +518,7 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	const repoExists = await isGitRepository(projectCwd);
 	if (!project.useBranches || !repoExists) {
 		// D7: branch support off or no repo — documented empty state, not an error.
-		return emptyReview(task, {
+		return buildEmptyReview(task, {
 			branchSupported: false,
 			reason: repoExists
 				? "Branch support is disabled for this project"
@@ -492,7 +527,7 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	}
 	if (!(await hasCommits(projectCwd))) {
 		// Unborn repo: nothing to review yet.
-		return emptyReview(task, {
+		return buildEmptyReview(task, {
 			branchSupported: true,
 			reason: "Repository has no commits yet",
 		});
@@ -541,7 +576,7 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 				project,
 			});
 		}
-		return emptyReview(task, {
+		return buildEmptyReview(task, {
 			branchSupported: true,
 			reason: "The agent has not created any changes on the task branch yet",
 		});
@@ -618,9 +653,9 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	// back to the repo default — threaded into every payload below.
 	const baseInfo = await resolveReviewBaseInfo(projectCwd, taskBranch, reviewBaseOpts);
 	const baseBranch = baseInfo.base;
-	const baseFields = baseFallbackPayloadFields(baseInfo);
+	const baseFields = buildBaseFallbackPayloadFields(baseInfo);
 	if (!baseBranch) {
-		return emptyReview(task, {
+		return buildEmptyReview(task, {
 			branchSupported: true,
 			reason: "No base branch available to diff against yet",
 		});
@@ -629,7 +664,7 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	const baseSha = await resolveSha(projectCwd, baseBranch).catch(() => null);
 	const headSha = await resolveSha(projectCwd, taskBranch).catch(() => null);
 	if (!baseSha || !headSha) {
-		return emptyReview(task, {
+		return buildEmptyReview(task, {
 			branchSupported: true,
 			reason: "Could not resolve the review refs",
 		});
@@ -676,13 +711,7 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 	// so explicitly, naming the true destination, instead of rendering a blank
 	// view with generic empty text. The preserved path above keeps its frozen
 	// diff and is unaffected.
-	let contained = false;
-	try {
-		contained = (await isBranchMergedInto(projectCwd, baseBranch, taskBranch)) === true;
-	} catch {
-		contained = false;
-	}
-	if (contained) {
+	if (await readContainedInBase({ projectCwd, baseBranch, taskBranch })) {
 		return {
 			task,
 			branch: taskBranch,
