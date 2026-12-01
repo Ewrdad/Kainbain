@@ -42,6 +42,25 @@
       "showIf": null
     }
   ],
-  "answers": {}
+  "answers": {
+    "q1": {
+      "selected": [
+        "Show a specific message naming the base branch, e.g. task branch is already contained in base branch (Recommended)"
+      ],
+      "notes": ""
+    },
+    "q2": {
+      "selected": [
+        "Show a visible warning naming the intended base branch and the fallback used (Recommended)"
+      ],
+      "notes": ""
+    },
+    "q3": {
+      "selected": [
+        "Yes - try fetching it first, only fall back with a warning if still missing (Recommended)"
+      ],
+      "notes": ""
+    }
+  }
 }
 ```
