@@ -14,7 +14,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { buildTaskReview, resolveReviewBase } from "./reviewAssembly.js";
+import { buildTaskReview, resolveReviewBase, resolveReviewBaseInfo } from "./reviewAssembly.js";
 
 function git(cwd, ...args) {
 	return execFileSync("git", args, {
@@ -107,9 +107,40 @@ describe("reviewAssembly preserved diff after merge", () => {
 			"task-1",
 		);
 		expect(review.branchSupported).toBe(true);
+		expect(review.baseBranch).toBe("main");
 		expect(review.files).toHaveLength(0);
+		// 2a: a merged task branch says so explicitly instead of a blank view.
+		expect(review.reason).toBe(
+			"task branch is already contained in base branch 'main'",
+		);
 		expect(review).not.toHaveProperty("preserved");
 		expect(review).not.toHaveProperty("newSinceMerge");
+	});
+
+	it("names the custom pipeline base in the contained-in-base message (2a)", async () => {
+		git(dir, "checkout", "main");
+		git(dir, "checkout", "-b", "feature/base");
+		commitFile(dir, "feature/base", "base.txt", "base\n", "base work");
+		git(dir, "checkout", "kb/task-1");
+		commitFile(dir, "kb/task-1", "task.txt", "task\n", "task work");
+		git(dir, "checkout", "feature/base");
+		git(dir, "merge", "--no-ff", "kb/task-1", "-m", "merge task");
+		task.baseBranch = "feature/base";
+
+		const review = await buildTaskReview(
+			makeDeps(project, task),
+			dir,
+			"proj-1",
+			"task-1",
+		);
+		expect(review.branchSupported).toBe(true);
+		expect(review.baseBranch).toBe("feature/base");
+		expect(review.files).toEqual([]);
+		expect(review.commits).toEqual([]);
+		expect(review.aheadBy).toBe(0);
+		expect(review.reason).toBe(
+			"task branch is already contained in base branch 'feature/base'",
+		);
 	});
 
 	it("keeps the merged change visible when preservation is on", async () => {
@@ -300,6 +331,18 @@ describe("reviewAssembly preserved diff after merge", () => {
 		await expect(
 			resolveReviewBase(dir, "kb/task-1", { baseBranch: "feature/gone" }),
 		).resolves.toBe("main");
+		// 2b: the fallback is never silent — the payload names the intended base.
+		const info = await resolveReviewBaseInfo(dir, "kb/task-1", {
+			baseBranch: "feature/gone",
+		});
+		expect(info).toMatchObject({
+			base: "main",
+			intendedBase: "feature/gone",
+			baseFallback: true,
+			source: "default",
+		});
+		expect(info.note).toContain("feature/gone");
+		expect(info.note).toContain("main");
 		await expect(
 			resolveReviewBase(dir, "kb/task-1", { baseBranch: "kb/task-1" }),
 		).resolves.toBe("main");
@@ -430,5 +473,117 @@ describe("reviewAssembly task-file filtering after merge", () => {
 			review.files.some((f) => String(f.path).startsWith("k-docs/tasks/")),
 		).toBe(false);
 		expect(review.filteredTaskFilesCount).toBeGreaterThan(0);
+	});
+});
+
+describe("reviewAssembly intended-base resolution with a remote (S2)", () => {
+	function initRepoWithOrigin() {
+		const dir = initRepo();
+		const originDir = fs.mkdtempSync(path.join(os.tmpdir(), "kb-review-origin-"));
+		tempDirs.push(originDir);
+		git(originDir, "init", "--bare");
+		git(dir, "remote", "add", "origin", originDir);
+		git(dir, "push", "-u", "origin", "main");
+		return { dir, originDir };
+	}
+
+	function pushBaseBranch(dir, base, filename) {
+		git(dir, "checkout", "-b", base);
+		fs.writeFileSync(path.join(dir, filename), `${base}\n`);
+		git(dir, "add", "-A");
+		git(dir, "commit", "-m", `work on ${base}`);
+		git(dir, "push", "-u", "origin", base);
+		return rev(dir, base);
+	}
+
+	it("adopts a custom pipeline base that exists only on origin (2b-adopt)", async () => {
+		const { dir } = initRepoWithOrigin();
+		const remoteTip = pushBaseBranch(dir, "feature/base", "base.txt");
+		git(dir, "checkout", "-b", "kb/task-1");
+		commitFile(dir, "kb/task-1", "task.txt", "task\n", "task work");
+		// Drop the local base ref: the base is remote-only now.
+		git(dir, "branch", "-D", "feature/base");
+		expect(() => rev(dir, "refs/heads/feature/base")).toThrow();
+
+		// The header base must equal the pipeline destination — no silent
+		// fallback to main when the base exists on origin.
+		await expect(
+			resolveReviewBase(dir, "kb/task-1", { baseBranch: "feature/base" }),
+		).resolves.toBe("feature/base");
+		expect(rev(dir, "refs/heads/feature/base")).toBe(remoteTip);
+
+		const project = { id: "proj-1", useBranches: true };
+		const task = { ...makeTask("kb/task-1"), baseBranch: "feature/base" };
+		const review = await buildTaskReview(makeDeps(project, task), dir, "proj-1", "task-1");
+		expect(review.baseBranch).toBe("feature/base");
+		expect(review.baseFallback).toBe(false);
+		expect(review.intendedBase).toBe("feature/base");
+		expect(review).not.toHaveProperty("baseFallbackNote");
+		const paths = review.files.map((f) => f.path);
+		expect(paths).toContain("task.txt");
+		expect(paths).not.toContain("base.txt");
+	});
+
+	it("warns when the pinned base exists nowhere, local or origin (2b-fallback)", async () => {
+		const { dir } = initRepoWithOrigin();
+		git(dir, "checkout", "-b", "kb/task-1");
+		commitFile(dir, "kb/task-1", "task.txt", "task\n", "task work");
+
+		const info = await resolveReviewBaseInfo(dir, "kb/task-1", {
+			baseBranch: "feature/gone",
+		});
+		expect(info).toMatchObject({
+			base: "main",
+			intendedBase: "feature/gone",
+			baseFallback: true,
+			source: "default",
+		});
+		expect(info.note).toContain("feature/gone");
+		expect(info.note).toContain("main");
+
+		const project = { id: "proj-1", useBranches: true };
+		const task = { ...makeTask("kb/task-1"), baseBranch: "feature/gone" };
+		const review = await buildTaskReview(makeDeps(project, task), dir, "proj-1", "task-1");
+		expect(review.baseBranch).toBe("main");
+		expect(review.baseFallback).toBe(true);
+		expect(review.intendedBase).toBe("feature/gone");
+		expect(review.baseFallbackNote).toContain("feature/gone");
+		expect(review.baseFallbackNote).toContain("main");
+		expect(review.files.map((f) => f.path)).toContain("task.txt");
+	});
+
+	it("diffs against origin/<base> when the remote base is ahead (2b-remote-ahead)", async () => {
+		const { dir } = initRepoWithOrigin();
+		pushBaseBranch(dir, "feature/base", "base.txt");
+		git(dir, "checkout", "-b", "kb/task-1");
+		commitFile(dir, "kb/task-1", "task.txt", "task\n", "task work");
+		// A teammate pushes an extra commit to the base; rewind the LOCAL
+		// base only so origin/feature/base is ahead by one.
+		git(dir, "checkout", "feature/base");
+		commitFile(dir, "feature/base", "teammate.txt", "team\n", "teammate work");
+		git(dir, "push", "origin", "feature/base");
+		git(dir, "reset", "--hard", "HEAD~1");
+		git(dir, "checkout", "kb/task-1");
+		const staleLocalTip = rev(dir, "refs/heads/feature/base");
+		expect(staleLocalTip).not.toBe(rev(dir, "refs/remotes/origin/feature/base"));
+
+		const info = await resolveReviewBaseInfo(dir, "kb/task-1", {
+			baseBranch: "feature/base",
+		});
+		expect(info.source).toBe("remote");
+		expect(info.base).toBe("origin/feature/base");
+		expect(info.baseFallback).toBe(false);
+		expect(info.note).toContain("origin/feature/base");
+
+		const project = { id: "proj-1", useBranches: true };
+		const task = { ...makeTask("kb/task-1"), baseBranch: "feature/base" };
+		const review = await buildTaskReview(makeDeps(project, task), dir, "proj-1", "task-1");
+		expect(review.baseBranch).toBe("origin/feature/base");
+		expect(review.baseFallback).toBe(false);
+		// Read-only: the review never moves the stale local base ref.
+		expect(rev(dir, "refs/heads/feature/base")).toBe(staleLocalTip);
+		const paths = review.files.map((f) => f.path);
+		expect(paths).toContain("task.txt");
+		expect(paths).not.toContain("teammate.txt");
 	});
 });

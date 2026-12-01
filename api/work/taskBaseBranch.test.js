@@ -7,7 +7,9 @@ import {
 	ensureBaseBranchExists,
 	ensureTaskBaseBranch,
 	normalizeBaseBranchName,
+	remoteBaseAhead,
 	resolveTaskBaseBranch,
+	tryAdoptRemoteBase,
 } from "./taskBaseBranch.js";
 
 function localRepo({ remote = false } = {}) {
@@ -339,5 +341,126 @@ describe("ensureTaskBaseBranch", () => {
 			created: false,
 			from: null,
 		});
+	});
+});
+
+describe("tryAdoptRemoteBase", () => {
+	let dirs = [];
+	afterEach(() => {
+		for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+		dirs = [];
+	});
+
+	function pushRemoteOnlyBase(dir, base) {
+		execFileSync("git", ["checkout", "-qb", base], { cwd: dir, stdio: "ignore" });
+		fs.writeFileSync(path.join(dir, "base.txt"), base);
+		execFileSync("git", ["add", "."], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["commit", "-qm", "base work"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["push", "-q", "-u", "origin", base], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["checkout", "-q", "main"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["branch", "-D", base], { cwd: dir, stdio: "ignore" });
+		return execFileSync("git", ["rev-parse", `refs/remotes/origin/${base}`], { cwd: dir })
+			.toString()
+			.trim();
+	}
+
+	it("adopts origin/<base> at the remote tip when the local ref is missing", async () => {
+		const { dir, remoteDir } = localRepo({ remote: true });
+		dirs.push(dir, remoteDir);
+		const remoteTip = pushRemoteOnlyBase(dir, "feature/adopt-me");
+
+		const out = await tryAdoptRemoteBase(dir, "feature/adopt-me");
+		expect(out).toEqual({ adopted: true, remoteRef: "origin/feature/adopt-me" });
+		const localTip = execFileSync("git", ["rev-parse", "feature/adopt-me"], { cwd: dir })
+			.toString()
+			.trim();
+		expect(localTip).toBe(remoteTip);
+	});
+
+	it("reports adopted when the local branch already exists (create race won elsewhere)", async () => {
+		const { dir, remoteDir } = localRepo({ remote: true });
+		dirs.push(dir, remoteDir);
+		execFileSync("git", ["branch", "feature/there"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["push", "-q", "-u", "origin", "feature/there"], { cwd: dir, stdio: "ignore" });
+
+		const out = await tryAdoptRemoteBase(dir, "feature/there");
+		expect(out).toEqual({ adopted: true, remoteRef: "origin/feature/there" });
+	});
+
+	it("misses when there is no remote", async () => {
+		const { dir } = localRepo();
+		dirs.push(dir);
+		await expect(tryAdoptRemoteBase(dir, "feature/x")).resolves.toEqual({
+			adopted: false,
+			remoteRef: null,
+		});
+	});
+
+	it("misses when the remote has no such base", async () => {
+		const { dir, remoteDir } = localRepo({ remote: true });
+		dirs.push(dir, remoteDir);
+		await expect(tryAdoptRemoteBase(dir, "feature/never-pushed")).resolves.toEqual({
+			adopted: false,
+			remoteRef: null,
+		});
+	});
+
+	it("never throws: invalid names and non-repos miss", async () => {
+		const { dir } = localRepo();
+		dirs.push(dir);
+		await expect(tryAdoptRemoteBase(dir, "--evil")).resolves.toEqual({
+			adopted: false,
+			remoteRef: null,
+		});
+		await expect(tryAdoptRemoteBase(dir, "   ")).resolves.toEqual({
+			adopted: false,
+			remoteRef: null,
+		});
+		const plain = fs.mkdtempSync(path.join(os.tmpdir(), "kb-basebranch-plain-"));
+		dirs.push(plain);
+		await expect(tryAdoptRemoteBase(plain, "feature/x")).resolves.toEqual({
+			adopted: false,
+			remoteRef: null,
+		});
+	});
+});
+
+describe("remoteBaseAhead", () => {
+	let dirs = [];
+	afterEach(() => {
+		for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+		dirs = [];
+	});
+
+	it("counts how far origin/<base> is past the local tip", async () => {
+		const { dir, remoteDir } = localRepo({ remote: true });
+		dirs.push(dir, remoteDir);
+		execFileSync("git", ["checkout", "-qb", "feature/base"], { cwd: dir, stdio: "ignore" });
+		fs.writeFileSync(path.join(dir, "base.txt"), "base");
+		execFileSync("git", ["add", "."], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["commit", "-qm", "base work"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["push", "-q", "-u", "origin", "feature/base"], { cwd: dir, stdio: "ignore" });
+		await expect(remoteBaseAhead(dir, "feature/base")).resolves.toBe(0);
+
+		// Teammate commit lands on the remote only; rewind local past it.
+		fs.writeFileSync(path.join(dir, "teammate.txt"), "team");
+		execFileSync("git", ["add", "."], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["commit", "-qm", "teammate work"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["push", "-q", "origin", "feature/base"], { cwd: dir, stdio: "ignore" });
+		execFileSync("git", ["reset", "-q", "--hard", "HEAD~1"], { cwd: dir, stdio: "ignore" });
+		await expect(remoteBaseAhead(dir, "feature/base")).resolves.toBe(1);
+	});
+
+	it("is 0-safe for missing refs, missing remotes, and invalid names", async () => {
+		const { dir, remoteDir } = localRepo({ remote: true });
+		dirs.push(dir, remoteDir);
+		await expect(remoteBaseAhead(dir, "feature/nope")).resolves.toBe(0);
+		await expect(remoteBaseAhead(dir, "--evil")).resolves.toBe(0);
+		const local = localRepo();
+		dirs.push(local.dir);
+		await expect(remoteBaseAhead(local.dir, "main")).resolves.toBe(0);
+		const plain = fs.mkdtempSync(path.join(os.tmpdir(), "kb-basebranch-plain-"));
+		dirs.push(plain);
+		await expect(remoteBaseAhead(plain, "main")).resolves.toBe(0);
 	});
 });

@@ -89,6 +89,116 @@ export const resolveTaskBaseBranch = async ({
 };
 
 /***
+ * MARK: fetchOriginBaseRef
+ * @description Shared fetch-and-probe core for pipeline base adoption: when
+ *   an `origin` remote exists, best-effort `git fetch origin`, then verify
+ *   `origin/<base>`. Returns the remote ref when the remote holds the base,
+ *   else null. Never throws: every failure (no remote, failed fetch,
+ *   missing ref) resolves to null so callers fall through to their own
+ *   fork/fallback path. Both `ensureBaseBranchExists` and
+ *   `tryAdoptRemoteBase` go through here so the fetch/probe behavior is
+ *   identical in both.
+ * @example await fetchOriginBaseRef('/repo', 'feature/x') => 'origin/feature/x' | null
+ * @param {string} cwd - Project checkout.
+ * @param {string} base - Validated base branch name.
+ * @returns {Promise<string|null>} The remote ref, or null.
+ ***/
+const fetchOriginBaseRef = async (cwd, base) => {
+	if (!base || !isValidBranchName(base)) return null;
+	try {
+		let has = false;
+		try {
+			has = (await hasRemote(cwd, "origin")) === true;
+		} catch {
+			has = false;
+		}
+		if (!has) return null;
+		try {
+			await git(cwd, ["fetch", "origin"]);
+		} catch {
+			// A failed fetch only means adoption may read a stale tip; the
+			// verify below still runs against the last-known remote refs.
+		}
+		try {
+			const { stdout } = await git(cwd, ["rev-parse", "--verify", `origin/${base}`]);
+			if ((stdout || "").trim()) return `origin/${base}`;
+		} catch {
+			// No remote base.
+		}
+	} catch {
+		// Never throws — see the MARK contract above.
+	}
+	return null;
+};
+
+/***
+ * MARK: tryAdoptRemoteBase
+ * @description Adopts a pipeline base branch that exists on `origin` but has
+ *   no local ref: best-effort fetch, then creates the local branch at the
+ *   remote tip (tolerating create races — a sibling that created it first
+ *   still counts as adopted). Returns `{ adopted, remoteRef }`: `remoteRef`
+ *   is `origin/<base>` whenever the remote holds the base (even when the
+ *   local create failed, so the caller can still diff against the remote
+ *   ref); `adopted` is true when the local branch is usable afterwards.
+ *   Never throws: every failure resolves to `{ adopted: false,
+ *   remoteRef: null }` and the caller falls back on its own path.
+ * @example await tryAdoptRemoteBase('/repo', 'feature/x') => { adopted: true, remoteRef: 'origin/feature/x' }
+ * @param {string} cwd - Project checkout.
+ * @param {string} baseBranch - Base branch name to adopt.
+ * @returns {Promise<{adopted: boolean, remoteRef: string|null}>}
+ ***/
+export const tryAdoptRemoteBase = async (cwd, baseBranch) => {
+	const miss = { adopted: false, remoteRef: null };
+	const base = normalizeBaseBranchName(baseBranch);
+	if (!base || !isValidBranchName(base)) return miss;
+	let remoteRef = null;
+	try {
+		remoteRef = await fetchOriginBaseRef(cwd, base);
+	} catch {
+		remoteRef = null;
+	}
+	if (!remoteRef) return miss;
+	try {
+		await createBranch(cwd, base, { startPoint: remoteRef });
+	} catch {
+		// Tolerate create races (a sibling created it first) and other
+		// create failures — the existence check below decides the outcome,
+		// and `remoteRef` stays usable as a diff ref either way.
+	}
+	let exists = false;
+	try {
+		exists = (await branchExists(cwd, base)) === true;
+	} catch {
+		exists = false;
+	}
+	return { adopted: exists, remoteRef };
+};
+
+/***
+ * MARK: remoteBaseAhead
+ * @description How many commits `origin/<base>` holds past the local
+ *   `<base>` tip (`git rev-list --count <base>..origin/<base>`). The caller
+ *   owns freshness (fetch first); a missing ref, an unparseable count, or
+ *   any git failure resolves to 0 — "not provably ahead", never a throw —
+ *   so reviews degrade to the local base instead of hard-failing.
+ * @example await remoteBaseAhead('/repo', 'feature/x') => 3
+ * @param {string} cwd - Project checkout.
+ * @param {string} baseBranch - Base branch name to measure.
+ * @returns {Promise<number>} Commits the remote tip is ahead (>= 0).
+ ***/
+export const remoteBaseAhead = async (cwd, baseBranch) => {
+	const base = normalizeBaseBranchName(baseBranch);
+	if (!base || !isValidBranchName(base)) return 0;
+	try {
+		const { stdout } = await git(cwd, ["rev-list", "--count", `${base}..origin/${base}`]);
+		const n = Number.parseInt(String(stdout ?? "").trim(), 10);
+		return Number.isInteger(n) && n > 0 ? n : 0;
+	} catch {
+		return 0;
+	}
+};
+
+/***
  * MARK: ensureBaseBranchExists
  * @description Auto-creates a missing pipeline base branch (the q3 survey
  *   decision): adopts `origin/<base>` when the remote already has it (a
@@ -96,7 +206,8 @@ export const resolveTaskBaseBranch = async ({
  *   default tip and pushes best-effort so remote runners see
  *   `origin/<base>`. Never throws for git states: every failure resolves
  *   to a skipped result and the caller proceeds with the base name
- *   (missing refs then fail loudly on their own path).
+ *   (missing refs then fail loudly on their own path). The remote
+ *   fetch-and-probe is shared with `tryAdoptRemoteBase` (same helper).
  * @example await ensureBaseBranchExists('/repo', 'feature/x') => { branch: 'feature/x', created: true, pushed: false }
  * @param {string} cwd - Project checkout.
  * @param {string} baseBranch - Base branch name to ensure.
@@ -145,21 +256,12 @@ export const ensureBaseBranchExists = async (cwd, baseBranch) => {
 		// Adopt before forking: a teammate may have pushed the feature
 		// branch already, in which case the local base must start from
 		// the remote tip — forking from the repo default instead would
-		// strand the remote-only commits off the base.
-		if (await hasRemote(cwd, "origin").catch(() => false)) {
-			try {
-				await git(cwd, ["fetch", "origin"]);
-			} catch {
-				// A failed fetch only means adoption is unavailable; the
-				// fork below still runs.
-			}
-			try {
-				const { stdout } = await git(cwd, ["rev-parse", "--verify", `origin/${base}`]);
-				if (stdout.trim()) startPoint = `origin/${base}`;
-			} catch {
-				// No remote base — fall through to the fork below.
-			}
-		}
+		// strand the remote-only commits off the base. The fetch-and-probe
+		// is shared with tryAdoptRemoteBase (same fetch condition, same
+		// verify); only the start-point DECISION lives here, so the create
+		// below stays the single creation site and created/existed/race
+		// semantics are unchanged.
+		startPoint = await fetchOriginBaseRef(cwd, base);
 		if (!startPoint && repoDefault) {
 			if (await branchExists(cwd, repoDefault).catch(() => false)) {
 				startPoint = repoDefault;

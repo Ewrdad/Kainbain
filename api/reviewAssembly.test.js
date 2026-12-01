@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { buildTaskReview } from "./reviewAssembly.js";
+import { buildTaskReview, resolveReviewBase, resolveReviewBaseInfo } from "./reviewAssembly.js";
 import { config } from "./config.js";
 
 /***
@@ -21,6 +21,7 @@ const gitState = vi.hoisted(() => ({
 	committed: false,
 	defaultBranch: "main",
 	defaultBranchError: false,
+	contained: false,
 }));
 
 const diffState = vi.hoisted(() => ({
@@ -56,6 +57,7 @@ vi.mock("./git.js", () => ({
 		if (gitState.defaultBranchError) throw new Error("no default branch");
 		return gitState.defaultBranch;
 	}),
+	isBranchMergedInto: vi.fn(async () => gitState.contained),
 }));
 
 vi.mock("./reviewDiff.js", () => ({
@@ -128,6 +130,7 @@ beforeEach(() => {
 		committed: false,
 		defaultBranch: "main",
 		defaultBranchError: false,
+		contained: false,
 	});
 	Object.assign(diffState, {
 		patch: "@@ -1,3 +1,3 @@\n context",
@@ -479,5 +482,84 @@ describe("buildTaskReview happy path", () => {
 		const review = await buildTaskReview(depsWith(), "/cwd", "proj-1", "task-1");
 		expect(review.files[0]).toMatchObject({ diff: null, tooLarge: false });
 		expect(review.commits).toEqual(diffState.commits);
+	});
+});
+
+describe("resolveReviewBaseInfo (S2 intended base + warn on fallback)", () => {
+	it("prefers a pinned pipeline base that exists locally", async () => {
+		const info = await resolveReviewBaseInfo("/cwd", "kb/task-1", {
+			baseBranch: "feature/pinned",
+		});
+		expect(info).toEqual({
+			base: "feature/pinned",
+			intendedBase: "feature/pinned",
+			baseFallback: false,
+			source: "preferred",
+			note: null,
+		});
+	});
+
+	it("marks the repo-default fallback when the pinned base is missing", async () => {
+		gitState.branchExists = false;
+		const info = await resolveReviewBaseInfo("/cwd", "kb/task-1", {
+			baseBranch: "feature/gone",
+		});
+		expect(info).toMatchObject({
+			base: "main",
+			intendedBase: "feature/gone",
+			baseFallback: true,
+			source: "default",
+		});
+		expect(info.note).toContain("feature/gone");
+		expect(info.note).toContain("main");
+	});
+
+	it("resolves the repo default without fallback markers when unpinned", async () => {
+		const info = await resolveReviewBaseInfo("/cwd", "kb/task-1");
+		expect(info).toEqual({
+			base: "main",
+			intendedBase: null,
+			baseFallback: false,
+			source: "default",
+			note: null,
+		});
+	});
+
+	it("ignores a pinned base that is the task branch itself (no fallback marking)", async () => {
+		const info = await resolveReviewBaseInfo("/cwd", "kb/task-1", {
+			baseBranch: "kb/task-1",
+		});
+		expect(info).toMatchObject({
+			base: "main",
+			intendedBase: null,
+			baseFallback: false,
+		});
+	});
+
+	it("keeps the resolveReviewBase string contract as a thin wrapper", async () => {
+		await expect(resolveReviewBase("/cwd", "kb/task-1")).resolves.toBe("main");
+		await expect(
+			resolveReviewBase("/cwd", "kb/task-1", { baseBranch: "feature/pinned" }),
+		).resolves.toBe("feature/pinned");
+		gitState.branchExists = false;
+		await expect(
+			resolveReviewBase("/cwd", "kb/task-1", { baseBranch: "feature/gone" }),
+		).resolves.toBe("main");
+	});
+});
+
+describe("buildTaskReview contained-in-base message (S2 2a)", () => {
+	it("reports an explicit reason when the task branch is contained in the base", async () => {
+		gitState.contained = true;
+		const review = await buildTaskReview(depsWith(), "/cwd", "proj-1", "task-1");
+		expect(review.branchSupported).toBe(true);
+		expect(review.baseBranch).toBe("main");
+		expect(review.reason).toBe(
+			"task branch is already contained in base branch 'main'",
+		);
+		expect(review.files).toEqual([]);
+		expect(review.commits).toEqual([]);
+		expect(review.aheadBy).toBe(0);
+		expect(review.baseFallback).toBe(false);
 	});
 });
