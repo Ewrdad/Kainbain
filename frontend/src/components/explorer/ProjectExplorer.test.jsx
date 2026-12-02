@@ -213,6 +213,50 @@ describe('ProjectExplorer Component', () => {
     expect(screen.queryByRole('link', { name: /Open in Notes/i })).not.toBeInTheDocument();
   });
 
+  it('shows the Separate Docs Repository chip (Off) in the header actions and deep-links to Files & Repos', async () => {
+    const setView = vi.fn();
+    renderWithKainBain(<ProjectExplorer />, {
+      projects: mockProjects,
+      activeProjectId: 'proj-1',
+      setView,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('docs')).toBeInTheDocument();
+    });
+
+    const chip = screen.getByTestId('explorer-docs-repo-chip');
+    expect(chip).toHaveTextContent('Docs Off');
+    expect(chip).toHaveAttribute('data-state', 'off');
+    expect(chip).toHaveAttribute(
+      'aria-label',
+      'Separate Docs Repository: Off — open Files and Repos settings',
+    );
+
+    fireEvent.click(chip);
+    expect(setView).toHaveBeenCalledWith('settings', { section: 'files-repos' });
+  });
+
+  it('shows the Separate Docs Repository chip as On when a docsRepo URL is configured', async () => {
+    renderWithKainBain(<ProjectExplorer />, {
+      projects: [
+        {
+          ...mockProjects[0],
+          docsRepo: { url: 'https://git.example.com/me/alpha-kainbain-docs.git' },
+        },
+      ],
+      activeProjectId: 'proj-1',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('docs')).toBeInTheDocument();
+    });
+
+    const chip = screen.getByTestId('explorer-docs-repo-chip');
+    expect(chip).toHaveTextContent('Docs On');
+    expect(chip).toHaveAttribute('data-state', 'on');
+  });
+
   it('links the configured git remote and hides the link when no remote exists', async () => {
     const { unmount } = renderWithKainBain(<ProjectExplorer />, {
       projects: [

@@ -19,7 +19,8 @@ export { formatFileSize, getFileIcon };
 /***
  * MARK: ProjectExplorer
  * @description In-app project file and document explorer with folder tree navigation and markdown/code content previewer.
- * Enforces server-authoritative read-only browsing within project boundaries.
+ * Enforces server-authoritative read-only browsing within project boundaries. The header quick actions carry a Separate
+ * Docs Repository Docs On/Off chip (stealth mode) that deep-links to Project Settings → Files & Repos.
  * @example <ProjectExplorer />
  ***/
 export function ProjectExplorer() {
@@ -227,6 +228,14 @@ export function ProjectExplorer() {
     e.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
+  // Separate docs repo (stealth mode) status, string-safe so a malformed
+  // `docsRepo` record reads as Off instead of throwing (same guard as the
+  // header `Docs On/Off` pill).
+  const hasDocsRepo = Boolean(
+    typeof activeProject?.docsRepo?.url === 'string' &&
+      activeProject.docsRepo.url.trim() !== '',
+  );
+
   const gitUrl = activeProject?.gitUrl || activeProject?.gitRepo || '';
   // Web view of the configured remote (D13: derived from the git remote in
   // any form — https, ssh://, scp-like — never fabricated: hidden when
@@ -292,6 +301,32 @@ export function ProjectExplorer() {
           >
             📋 Task Reports
           </button>
+
+          {/* Separate docs repo status (stealth mode): FILES & REPO is
+              where repo settings get hunted for, so the chip lives here
+              too — a reviewer who opened this tab looking for repo config
+              previously found zero mention of the docs repo. Clicking
+              deep-links to Project Settings → Files & Repos where the
+              URL + local path fields live. Rendered only with an active
+              project (same gate as the header pill). */}
+          {activeProjectId && (
+            <button
+              type="button"
+              data-testid="explorer-docs-repo-chip"
+              data-state={hasDocsRepo ? 'on' : 'off'}
+              aria-label={`Separate Docs Repository: ${hasDocsRepo ? 'On' : 'Off'} — open Files and Repos settings`}
+              title="Separate Docs Repository (stealth mode) — open Project Settings → Files & Repos"
+              onClick={() => setView?.('settings', { section: 'files-repos' })}
+              className={`px-2.5 py-1 text-[10px] font-mono font-bold uppercase border rounded-sm transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                hasDocsRepo
+                  ? 'bg-primary/15 border-primary/60 text-primary hover:bg-primary/25'
+                  : 'bg-surface-container hover:bg-surface-container-high border-border-standard text-text-muted hover:text-on-surface'
+              }`}
+            >
+              <span aria-hidden="true">📚</span>
+              <span>Docs {hasDocsRepo ? 'On' : 'Off'}</span>
+            </button>
+          )}
 
           {/* Open git remote link (#24) — rendered only when a remote is configured */}
           {gitRemoteWebUrl && (
