@@ -1,8 +1,25 @@
 import { git } from "./exec.js";
-import { _assertValidBranchName, isValidBranchName } from "./validation.js";
+import {
+	_assertValidBranchName,
+	isValidBranchName,
+	isValidCommitSha,
+	isValidRemoteName,
+} from "./validation.js";
 import { currentBranch, hasCommits, isGitRepository } from "./status.js";
 import { defaultBranch } from "./branch.js";
 import { getWorkingTreeStatus } from "./workingTreeStatus.js";
+
+/***
+ * MARK: REMOTE_TRACKING_READ_TIMEOUT_MS
+ * @description Default timeout for the best-effort tracking-ref reads behind
+ *   the review page (single-branch fetch, rev-parse, rev-list probes). Short
+ *   on purpose: review is a user-facing GET and every git call holds the
+ *   per-repo mutex, so a wedged fetch must fail fast into the local fallback
+ *   instead of parking the page and every other git operation on the project.
+ *   Callers that are not user-facing pass their own `timeout`.
+ * @example REMOTE_TRACKING_READ_TIMEOUT_MS => 15000
+ ***/
+const REMOTE_TRACKING_READ_TIMEOUT_MS = 15000;
 
 
 /***
@@ -20,7 +37,7 @@ import { getWorkingTreeStatus } from "./workingTreeStatus.js";
 export async function hasRemote(projectCwd, name = "origin") {
 	const remote =
 		typeof name === "string" && name.trim() ? name.trim() : "origin";
-	if (/^-/.test(remote) || /[\s\\'"`$]/.test(remote) || remote.length > 255) {
+	if (!isValidRemoteName(remote)) {
 		return false;
 	}
 	try {
@@ -89,8 +106,9 @@ export async function pushBranchIfRemote(projectCwd, branch, opts = {}) {
  *   Updates tracking refs only: never moves `refs/heads/*`, never merges,
  *   never touches the worktree (no --prune: deleting tracking refs is beyond
  *   the minimal read-freshness exception). Never throws: missing remotes,
- *   invalid names, fetch failures, and timeouts all resolve to a skipped
- *   result so user-facing GETs degrade to the local review instead of 500ing.
+ *   invalid names, null options, fetch failures, and timeouts all resolve to
+ *   a skipped result so user-facing GETs degrade to the local review instead
+ *   of 500ing.
  * @example await fetchBranchBestEffort('/repo', 'kb/task-1') => { fetched: true, skipped: null, ... }
  * @param {string} projectCwd - Working directory for the command.
  * @param {string} branch - Branch whose tracking ref should refresh.
@@ -102,28 +120,47 @@ export async function pushBranchIfRemote(projectCwd, branch, opts = {}) {
  * @returns {Promise<{fetched: boolean, skipped: string|null, remote: string, branch: string, detail: string|null}>}
  ***/
 export async function fetchBranchBestEffort(projectCwd, branch, opts = {}) {
+	// Null-safe on purpose: this helper promises to never throw, so even a
+	// `null` options bag degrades to defaults instead of a TypeError.
+	const safeOpts = opts && typeof opts === "object" ? opts : {};
 	const remote =
-		typeof opts.remote === "string" && opts.remote.trim()
-			? opts.remote.trim()
+		typeof safeOpts.remote === "string" && safeOpts.remote.trim()
+			? safeOpts.remote.trim()
 			: "origin";
 	const timeout =
-		typeof opts.timeout === "number" && opts.timeout > 0 ? opts.timeout : 15000;
+		typeof safeOpts.timeout === "number" && safeOpts.timeout > 0
+			? safeOpts.timeout
+			: REMOTE_TRACKING_READ_TIMEOUT_MS;
+	const branchLabel = (() => {
+		try {
+			return typeof branch === "string" ? branch : String(branch);
+		} catch {
+			return "<unprintable-branch>";
+		}
+	})();
 	const done = (partial) => ({
 		fetched: false,
 		skipped: null,
 		remote,
-		branch: typeof branch === "string" ? branch : String(branch),
+		branch: branchLabel,
 		detail: null,
 		...partial,
 	});
+	const failureDetail = (error) => {
+		try {
+			return error?.message || String(error);
+		} catch {
+			return "fetch failed with an unprintable error";
+		}
+	};
 	try {
 		if (!isValidBranchName(branch)) {
 			return done({
 				skipped: "bad-branch",
-				detail: `invalid branch name '${String(branch)}'`,
+				detail: `invalid branch name '${branchLabel}'`,
 			});
 		}
-		if (/^-/.test(remote) || /[\s\\'"`$]/.test(remote) || remote.length > 255) {
+		if (!isValidRemoteName(remote)) {
 			return done({ skipped: "bad-remote", detail: `invalid remote name '${remote}'` });
 		}
 		if (!(await hasRemote(projectCwd, remote))) {
@@ -139,7 +176,7 @@ export async function fetchBranchBestEffort(projectCwd, branch, opts = {}) {
 		);
 		return done({ fetched: true });
 	} catch (e) {
-		return done({ skipped: "fetch-failed", detail: e?.message || String(e) });
+		return done({ skipped: "fetch-failed", detail: failureDetail(e) });
 	}
 }
 
@@ -150,8 +187,9 @@ export async function fetchBranchBestEffort(projectCwd, branch, opts = {}) {
  *   unique commits (`git rev-list --count`). A missing ref resolves to null
  *   (not an error): Runner-pushed work exists while the backend never
  *   created the branch, and unpushed work exists without any tracking ref.
- *   Never throws: every failure mode resolves to null SHAs and zero counts
- *   so callers fail closed to the local-only review.
+ *   Never throws: missing refs, invalid names, null options, unreadable
+ *   counts, corrupt SHAs, and timeouts all resolve to null SHAs and zero
+ *   counts so callers fail closed to the local-only review.
  * @example await getBranchTrackingState('/repo', 'kb/task-1') => { localSha: 'abc…', trackingSha: 'def…', remoteAhead: 1, localAhead: 0 }
  * @param {string} projectCwd - Working directory for the commands.
  * @param {string} branch - Local branch name to compare.
@@ -161,12 +199,17 @@ export async function fetchBranchBestEffort(projectCwd, branch, opts = {}) {
  * @returns {Promise<{localSha: string|null, trackingSha: string|null, remoteAhead: number, localAhead: number}>}
  ***/
 export async function getBranchTrackingState(projectCwd, branch, opts = {}) {
+	// Null-safe on purpose: this helper promises to never throw, so even a
+	// `null` options bag degrades to defaults instead of a TypeError.
+	const safeOpts = opts && typeof opts === "object" ? opts : {};
 	const remote =
-		typeof opts.remote === "string" && opts.remote.trim()
-			? opts.remote.trim()
+		typeof safeOpts.remote === "string" && safeOpts.remote.trim()
+			? safeOpts.remote.trim()
 			: "origin";
 	const timeout =
-		typeof opts.timeout === "number" && opts.timeout > 0 ? opts.timeout : 15000;
+		typeof safeOpts.timeout === "number" && safeOpts.timeout > 0
+			? safeOpts.timeout
+			: REMOTE_TRACKING_READ_TIMEOUT_MS;
 	const empty = () => ({
 		localSha: null,
 		trackingSha: null,
@@ -175,7 +218,7 @@ export async function getBranchTrackingState(projectCwd, branch, opts = {}) {
 	});
 	try {
 		if (!isValidBranchName(branch)) return empty();
-		if (/^-/.test(remote) || /[\s\\'"`$]/.test(remote) || remote.length > 255) {
+		if (!isValidRemoteName(remote)) {
 			return empty();
 		}
 		let localSha = null;
@@ -201,6 +244,12 @@ export async function getBranchTrackingState(projectCwd, branch, opts = {}) {
 			trackingSha = null;
 		}
 		if (!localSha || !trackingSha || localSha === trackingSha) {
+			return { ...empty(), localSha, trackingSha };
+		}
+		// Re-validate before interpolating into `rev-list <sha>..<sha>`: the
+		// SHAs came from git's own output, but a corrupt or unexpected line
+		// must degrade to zero counts, never become a flag-shaped argument.
+		if (!isValidCommitSha(localSha) || !isValidCommitSha(trackingSha)) {
 			return { ...empty(), localSha, trackingSha };
 		}
 		let remoteAhead = 0;
@@ -258,8 +307,7 @@ export async function getBranchTrackingState(projectCwd, branch, opts = {}) {
 async function convergeDivergedBranch(projectCwd, { remote, mainBranch, localSha, remoteSha, timeout = 60000 }) {
 	const firstLine = (msg) => String(msg ?? "").split("\n")[0];
 	const short = (sha) => (typeof sha === "string" && sha ? sha.slice(0, 7) : "unknown");
-	const isSha = (sha) => typeof sha === "string" && /^[0-9a-f]{40}$/i.test(sha);
-	if (!isSha(localSha) || !isSha(remoteSha)) {
+	if (!isValidCommitSha(localSha) || !isValidCommitSha(remoteSha)) {
 		return { ok: false, skipped: "diverged-unmergeable", detail: "cannot converge: local/remote tip is not a commit sha" };
 	}
 	let treeSha = null;
@@ -273,7 +321,7 @@ async function convergeDivergedBranch(projectCwd, { remote, mainBranch, localSha
 			detail: `local '${mainBranch}' ${short(localSha)} and '${remote}/${mainBranch}' ${short(remoteSha)} do not auto-merge (${firstLine(e?.message)}) — nothing reset or pushed; resolve the divergence manually`,
 		};
 	}
-	if (!isSha(treeSha)) {
+	if (!isValidCommitSha(treeSha)) {
 		return { ok: false, skipped: "diverged-unmergeable", detail: "merge-tree produced no tree — nothing reset or pushed" };
 	}
 	let mergeSha = null;
@@ -290,7 +338,7 @@ async function convergeDivergedBranch(projectCwd, { remote, mainBranch, localSha
 	} catch (e) {
 		return { ok: false, skipped: "merge-commit-failed", detail: `could not build the convergence merge: ${firstLine(e?.message)}` };
 	}
-	if (!isSha(mergeSha)) {
+	if (!isValidCommitSha(mergeSha)) {
 		return { ok: false, skipped: "merge-commit-failed", detail: "commit-tree produced no sha" };
 	}
 	try {
@@ -364,7 +412,7 @@ export async function syncDefaultBranchToRemote(projectCwd, opts = {}) {
 		...partial,
 	});
 	try {
-		if (/^-/.test(remote) || /[\s\\'"`$]/.test(remote) || remote.length > 255) {
+		if (!isValidRemoteName(remote)) {
 			return done({ skipped: "bad-remote", detail: `invalid remote name '${remote}'` });
 		}
 		let repo = false;

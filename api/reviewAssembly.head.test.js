@@ -112,6 +112,17 @@ describe("resolveReviewHead", () => {
 		).resolves.toBeNull();
 	});
 
+	it("treats null options as unknown-local instead of throwing", async () => {
+		getBranchTrackingState.mockResolvedValue(trackingState());
+		await expect(resolveReviewHead("/repo", "kb/task-1", null)).resolves.toBe(
+			"origin/kb/task-1",
+		);
+		getBranchTrackingState.mockResolvedValue(
+			trackingState({ localSha: null, trackingSha: null }),
+		);
+		await expect(resolveReviewHead("/repo", "kb/task-1", null)).resolves.toBeNull();
+	});
+
 	it("returns null for invalid branch names", async () => {
 		await expect(
 			resolveReviewHead("/repo", "--force", { localKnown: true }),

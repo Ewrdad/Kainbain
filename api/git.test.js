@@ -1458,6 +1458,8 @@ describe("git front-door surface contract", () => {
 		"isMergeInProgress",
 		"isRegeneratedSnapshotPath",
 		"isValidBranchName",
+		"isValidCommitSha",
+		"isValidRemoteName",
 		"isWorkingTreeClean",
 		"maybeRecoverStaleLock",
 		"mergeBranch",
@@ -1476,7 +1478,7 @@ describe("git front-door surface contract", () => {
 		"withCheckedOutBranch",
 	];
 
-	it("exports exactly the 66 canonical public symbols", () => {
+	it("exports exactly the 68 canonical public symbols", () => {
 		expect(Object.keys(gitHelpers).sort()).toEqual(EXPECTED_EXPORTS);
 	});
 

@@ -3,6 +3,8 @@ import { describe, it, expect } from "vitest";
 import {
 	GitError,
 	isValidBranchName,
+	isValidCommitSha,
+	isValidRemoteName,
 	_assertValidBranchName,
 	redactCredentials,
 } from "./validation.js";
@@ -10,8 +12,9 @@ import {
 /***
  * MARK: git validation unit tests
  * @description Direct tests for the `api/git/validation.js` command-family
- *   leaf: branch-name allow-listing, the throwing assertion guard, and
- *   credential redaction for remote URLs. Pure functions — no git spawn.
+ *   leaf: branch-name allow-listing, remote-name allow-listing, commit-sha
+ *   shape checks, the throwing assertion guard, and credential redaction for
+ *   remote URLs. Pure functions — no git spawn.
  ***/
 
 describe("isValidBranchName", () => {
@@ -51,6 +54,53 @@ describe("isValidBranchName", () => {
 		expect(isValidBranchName("q?uestion")).toBe(false);
 		expect(isValidBranchName("back\\slash")).toBe(false);
 		expect(isValidBranchName("a".repeat(256))).toBe(false);
+	});
+});
+
+describe("isValidRemoteName", () => {
+	it("accepts plain remote names", () => {
+		expect(isValidRemoteName("origin")).toBe(true);
+		expect(isValidRemoteName("upstream")).toBe(true);
+		expect(isValidRemoteName("my-remote_2")).toBe(true);
+	});
+
+	it("rejects flag-injection and shell-metacharacter shapes", () => {
+		expect(isValidRemoteName("--upload-pack=touch")).toBe(false);
+		expect(isValidRemoteName("-origin")).toBe(false);
+		expect(isValidRemoteName("with space")).toBe(false);
+		expect(isValidRemoteName("with\ttab")).toBe(false);
+		expect(isValidRemoteName("with$dollar")).toBe(false);
+		expect(isValidRemoteName("with`backtick")).toBe(false);
+		expect(isValidRemoteName("with'quote")).toBe(false);
+		expect(isValidRemoteName('with"quote')).toBe(false);
+		expect(isValidRemoteName("with\\backslash")).toBe(false);
+	});
+
+	it("rejects empties, overlong names, and non-strings", () => {
+		expect(isValidRemoteName("")).toBe(false);
+		expect(isValidRemoteName("   ")).toBe(false);
+		expect(isValidRemoteName("a".repeat(256))).toBe(false);
+		expect(isValidRemoteName(null)).toBe(false);
+		expect(isValidRemoteName(undefined)).toBe(false);
+		expect(isValidRemoteName(42)).toBe(false);
+	});
+});
+
+describe("isValidCommitSha", () => {
+	it("accepts full 40-hex shas in either case", () => {
+		expect(isValidCommitSha("a".repeat(40))).toBe(true);
+		expect(isValidCommitSha("ABCDEF0123456789abcdef0123456789ABCDEF01")).toBe(true);
+	});
+
+	it("rejects short, long, non-hex, and non-string values", () => {
+		expect(isValidCommitSha("a".repeat(39))).toBe(false);
+		expect(isValidCommitSha("a".repeat(41))).toBe(false);
+		expect(isValidCommitSha("g".repeat(40))).toBe(false);
+		expect(isValidCommitSha("not-a-sha")).toBe(false);
+		expect(isValidCommitSha("")).toBe(false);
+		expect(isValidCommitSha(null)).toBe(false);
+		expect(isValidCommitSha(undefined)).toBe(false);
+		expect(isValidCommitSha(42)).toBe(false);
 	});
 });
 

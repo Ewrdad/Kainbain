@@ -29,14 +29,14 @@ import {
 	drainGitLockRecoveries,
 	formatGitLockRecoveryNotice,
 } from "./git.js";
-// Pure validation comes from the defining module, not the git barrel (see
-// api/work/taskBaseBranch.js): the barrel is mocked out in unit tests and
-// those mocks do not carry pure helpers.
+// Pure validation comes from the defining module, not the shared git front
+// door (see api/work/taskBaseBranch.js): the front door is mocked out in
+// unit tests and those mocks do not carry pure helpers.
 import { isValidBranchName } from "./git/validation.js";
 // Same for the Track A remote helpers: imported from the defining module so
-// the unit-test barrel mock needs no new entries. Both are best-effort and
-// fail closed to the local-only review (no-remote / missing-ref / failure),
-// which is exactly the legacy behaviour the unit suite locks in.
+// the unit-test front-door mock needs no new entries. Both are best-effort
+// and fail closed to the local-only review (no-remote / missing-ref /
+// failure), which is exactly the legacy behaviour the unit suite locks in.
 import { fetchBranchBestEffort, getBranchTrackingState } from "./git/remote.js";
 import { config } from "./config.js";
 import {
@@ -96,7 +96,7 @@ function emptyReview(task, { branchSupported, reason, baseBranch = null }) {
  * @returns {Promise<string|null>} Base branch name, or null.
  ***/
 export async function resolveReviewBase(projectCwd, taskBranch, opts = {}) {
-	const preferred = normalizeBaseBranchName(opts.baseBranch);
+	const preferred = normalizeBaseBranchName(opts?.baseBranch);
 	if (preferred && isValidBranchName(preferred) && preferred !== taskBranch) {
 		try {
 			if (await branchExists(projectCwd, preferred)) {
@@ -128,7 +128,8 @@ export async function resolveReviewBase(projectCwd, taskBranch, opts = {}) {
  *   they are just not shown). Equal/behind/missing tracking keeps the local
  *   head; a missing local ref with a live tracking ref renders from the
  *   tracking ref instead of the missing-branch empty state. Never throws
- *   (any probe failure fails closed to the local head) and never moves refs.
+ *   (null options and any probe failure fail closed to the local head, or to
+ *   null when the local branch is unknown) and never moves refs.
  *   Deliberately NOT `syncBranchWithUpstream`: that helper merges when the
  *   branch is checked out, which would mutate the shared tree from a GET.
  * @example await resolveReviewHead('/repo', 'kb/task-1', { localKnown: true }) => 'origin/kb/task-1'
@@ -140,7 +141,7 @@ export async function resolveReviewBase(projectCwd, taskBranch, opts = {}) {
  *   neither the local branch nor its tracking ref exists.
  ***/
 export async function resolveReviewHead(projectCwd, taskBranch, opts = {}) {
-	const localKnown = opts.localKnown === true;
+	const localKnown = opts?.localKnown === true;
 	if (!taskBranch || !isValidBranchName(taskBranch)) {
 		return null;
 	}

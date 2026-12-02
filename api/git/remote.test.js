@@ -224,6 +224,28 @@ describe("fetchBranchBestEffort", () => {
 		expect(res.detail).toMatch(/Could not read from remote/);
 	});
 
+	it("degrades to defaults for null options instead of throwing", async () => {
+		const calls = [];
+		spawnMock.mockImplementation((cmd, args) => {
+			calls.push([...args]);
+			if (args[0] === "remote") return fakeChildFromResponse({ stdout: "/tmp/r.git" });
+			return fakeChildFromResponse({ stdout: "" });
+		});
+		const res = await fetchBranchBestEffort("/repo", "kb/task-1", null);
+		expect(res).toMatchObject({ fetched: true, skipped: null, remote: "origin" });
+		expect(calls).toContainEqual([
+			"fetch",
+			"origin",
+			"refs/heads/kb/task-1:refs/remotes/origin/kb/task-1",
+		]);
+	});
+
+	it("skips non-string branch names without spawning", async () => {
+		const res = await fetchBranchBestEffort("/repo", null);
+		expect(res).toMatchObject({ fetched: false, skipped: "bad-branch" });
+		expect(spawnMock).not.toHaveBeenCalled();
+	});
+
 	it("resolves fetch-failed when the fetch times out", async () => {
 		const hangingChild = () => ({
 			pid: 4242,
@@ -338,6 +360,39 @@ describe("getBranchTrackingState", () => {
 			remoteAhead: 3,
 			localAhead: 1,
 		});
+	});
+
+	it("degrades to defaults for null options instead of throwing", async () => {
+		route({ remoteAhead: 1, localAhead: 0 });
+		const state = await getBranchTrackingState("/repo", "kb/task-1", null);
+		expect(state).toEqual({
+			localSha: LOCAL,
+			trackingSha: TRACKING,
+			remoteAhead: 1,
+			localAhead: 0,
+		});
+	});
+
+	it("returns zero counts without probing rev-list when a sha is corrupt", async () => {
+		const calls = [];
+		spawnMock.mockImplementation((cmd, args) => {
+			calls.push([...args]);
+			if (args[0] === "rev-parse" && args[2] === "refs/heads/kb/task-1") {
+				return fakeChildFromResponse({ stdout: `${LOCAL}\n` });
+			}
+			if (args[0] === "rev-parse") {
+				return fakeChildFromResponse({ stdout: "--not-a-sha\n" });
+			}
+			return fakeChildFromResponse({ code: 128, stderr: "fatal: unexpected" });
+		});
+		const state = await getBranchTrackingState("/repo", "kb/task-1");
+		expect(state).toEqual({
+			localSha: LOCAL,
+			trackingSha: "--not-a-sha",
+			remoteAhead: 0,
+			localAhead: 0,
+		});
+		expect(calls.some((a) => a[0] === "rev-list")).toBe(false);
 	});
 
 	it("fails closed to zero counts when rev-list is unreadable", async () => {

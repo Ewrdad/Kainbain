@@ -14,7 +14,12 @@ export {
 	GitDirtyTreeError,
 } from "./git/errors.js";
 
-export { isValidBranchName, redactCredentials } from "./git/validation.js";
+export {
+	isValidBranchName,
+	isValidCommitSha,
+	isValidRemoteName,
+	redactCredentials,
+} from "./git/validation.js";
 
 export { git } from "./git/exec.js";
 

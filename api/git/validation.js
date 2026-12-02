@@ -36,6 +36,44 @@ export function isValidBranchName(branch) {
 
 
 /***
+ * MARK: isValidRemoteName
+ * @description Validates a git remote name before it is passed to git: rejects
+ *   names that start with `-` (flag injection), contain whitespace or shell
+ *   metacharacters (`\`, `'`, `"`, backtick, `$`), or exceed 255 characters.
+ *   Why a shared helper: this exact check used to be inlined in four places
+ *   across `api/git/remote.js`, and a drifted copy would silently re-open a
+ *   flag-injection hole on one path while the others stayed guarded.
+ * @example isValidRemoteName('origin') => true
+ * @example isValidRemoteName('--upload-pack=touch') => false
+ * @param {string} remote
+ * @returns {boolean}
+ ***/
+export function isValidRemoteName(remote) {
+	if (typeof remote !== "string") return false;
+	const name = remote.trim();
+	if (name.length === 0 || name.length > 255) return false;
+	if (/^-/.test(name)) return false;
+	if (/[\s\\'"`$]/.test(name)) return false;
+	return true;
+}
+
+/***
+ * MARK: isValidCommitSha
+ * @description Whether a value is a full 40-hex git commit sha. Used to
+ *   re-validate SHAs read back from git's own output before feeding them
+ *   into a follow-up command (e.g. `rev-list <sha>..<sha>`): a corrupt or
+ *   unexpected line must degrade to "unknown" instead of becoming a
+ *   flag-shaped argument.
+ * @example isValidCommitSha('a'.repeat(40)) => true
+ * @example isValidCommitSha('not-a-sha') => false
+ * @param {string} sha
+ * @returns {boolean}
+ ***/
+export function isValidCommitSha(sha) {
+	return typeof sha === "string" && /^[0-9a-f]{40}$/i.test(sha);
+}
+
+/***
  * MARK: _assertValidBranchName
  * @description Throws a GitError when a branch name fails validation.
  * @private
