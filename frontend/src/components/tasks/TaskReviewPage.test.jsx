@@ -1376,9 +1376,60 @@ describe('TaskReviewPage filtered task files hint', () => {
       </KainBainContext.Provider>,
     );
     await waitFor(() =>
-      expect(screen.getByText(/No reviewable code changes; task files are shown in Reports\./)).toBeTruthy(),
+      expect(screen.getByText('No reviewable code changes.')).toBeTruthy(),
     );
     expect(screen.getByTestId('filtered-task-files-hint')).toBeTruthy();
+    expect(screen.getByText('3 task file(s) hidden from this view.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing to review yet/)).toBeNull();
+    // No reports exist in this state, so the hint must not point at a
+    // Reports tab — and there is no toggle to reveal the hidden files.
+    expect(screen.queryByText(/shown in Reports/)).toBeNull();
+    expect(screen.queryByText(/Reports tab/)).toBeNull();
+    expect(screen.queryByText(/Review the stage reports instead/)).toBeNull();
+  });
+
+  it('shows the hidden-task-files hint on a docs-only review with reports', async () => {
+    const docsOnlyReview = {
+      ...structuredClone(baseReview),
+      files: [],
+      filteredTaskFilesCount: 2,
+      branchSupported: true,
+      reports: [
+        {
+          path: './docs/tasks/task-101/IMPLEMENTATION_PLAN.md',
+          filename: 'IMPLEMENTATION_PLAN.md',
+          stageName: 'Plan',
+          auto: true,
+          timestamp: '20261012-071931',
+          content: ['# Plan', 'Add retries', 'Ship it'].join('\n'),
+        },
+        {
+          path: './docs/tasks/task-101/REVIEW.md',
+          filename: 'REVIEW.md',
+          stageName: 'Review',
+          auto: false,
+          timestamp: '20261012-080000',
+          content: ['# Review', 'Looks good'].join('\n'),
+        },
+      ],
+    };
+    api.getTaskReview.mockResolvedValue(docsOnlyReview);
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByTestId('filtered-task-files-hint')).toBeTruthy(),
+    );
+    expect(screen.getByTestId('filtered-task-files-hint').textContent).toContain(
+      '2 task file(s) hidden from this view',
+    );
+    expect(screen.queryByText(/Nothing to review yet/)).toBeNull();
+    // Hint only, no toggle: the reviewer reaches the hidden content through
+    // the existing Reports navigation.
+    const reportsButton = screen.getByText(/Review the stage reports instead/);
+    expect(reportsButton).toBeTruthy();
+    fireEvent.click(reportsButton);
+    await waitFor(() =>
+      expect(screen.getByTestId('report-review-list')).toBeTruthy(),
+    );
   });
 
   it('keeps the generic empty copy when no task files were filtered', async () => {
