@@ -502,10 +502,16 @@ export function createMuseHarness(deps = {}) {
 	);
 	const effectiveApprovalMode = resolveMuseMspApprovalMode({ yolo: settings.yolo });
 
-	async function startMuseServeHost(workspaceKey) {
+	async function startMuseServeHost(poolKey) {
+		const contributorMarker = "\0contributor=";
+		const markerIndex = typeof poolKey === "string" ? poolKey.indexOf(contributorMarker) : -1;
+		const workspaceDir = markerIndex >= 0 ? poolKey.slice(0, markerIndex) : poolKey;
+		const contributorMode =
+			markerIndex >= 0 ? poolKey.slice(markerIndex + contributorMarker.length) : null;
 		const command = resolveSpawnBinary(mspSettings.mspBin || settings.bin);
 		const plan = buildMuseServeSpawnPlan({
-			workspaceDir: workspaceKey,
+			workspaceDir,
+			contributorMode,
 			settings: {
 				bin: command,
 				provider: deps.mspProvider,
@@ -518,7 +524,7 @@ export function createMuseHarness(deps = {}) {
 		const runtime = new MspSessionRuntime({
 			command: plan.command,
 			args: plan.args,
-			cwd: workspaceKey,
+			cwd: workspaceDir,
 			env: { ...sanitizeMuseMspEnv(), ...(mspSettings.mspEnv || {}) },
 			initializeParams: buildMuseMspHandshake(),
 			startTimeoutMs: mspSettings.mspStartTimeoutMs,
@@ -567,6 +573,7 @@ export function createMuseHarness(deps = {}) {
 		settings,
 		transport,
 		effectiveApprovalMode,
+		mspExtraArgs: deps.mspExtraArgs !== undefined ? deps.mspExtraArgs : config.museMspArgs,
 		hostPool,
 		log,
 
