@@ -1,0 +1,52 @@
+[
+  {
+    "id": "1-project-selected",
+    "ok": true,
+    "detail": "header shows Demo Probe=true"
+  },
+  {
+    "id": "2-pill-visible-off",
+    "ok": true,
+    "detail": "pill visible=true state=off text=📚Docs Off"
+  },
+  {
+    "id": "3-save-click",
+    "ok": true,
+    "detail": "save clicked"
+  },
+  {
+    "id": "3-status-enabled",
+    "ok": true,
+    "detail": "status=Enabled — KainBain docs and state live in https://git.example.com/me/probe-kainbain-docs.git and task branches (kb/<taskId>) stay "
+  },
+  {
+    "id": "4-api-persisted",
+    "ok": true,
+    "detail": "API docsRepo={\"branchMode\":\"synced\",\"url\":\"https://git.example.com/me/probe-kainbain-docs.git\",\"localPath\":\"/tmp/kb-stage41/repos/demo-probe-kainbain-docs\"}"
+  },
+  {
+    "id": "5-pill-on",
+    "ok": true,
+    "detail": "pill state=on text=📚Docs On"
+  },
+  {
+    "id": "6-pill-lands-files-repos",
+    "ok": true,
+    "detail": "url=http://127.0.0.1:3100/#/settings/files-repos"
+  },
+  {
+    "id": "7-explorer-chip-on",
+    "ok": true,
+    "detail": "chip visible=true state=on"
+  },
+  {
+    "id": "8-chip-lands-files-repos",
+    "ok": true,
+    "detail": "url=http://127.0.0.1:3100/#/settings/files-repos"
+  },
+  {
+    "id": "9-narrow-pill",
+    "ok": true,
+    "detail": "1024px pill visible=true"
+  }
+]

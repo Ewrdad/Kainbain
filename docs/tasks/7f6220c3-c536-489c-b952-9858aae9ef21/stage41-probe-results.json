@@ -1,0 +1,97 @@
+[
+  {
+    "id": "1-header-pill-visible",
+    "ok": false,
+    "detail": "pill count=0 text=(none)"
+  },
+  {
+    "id": "2-settings-tab",
+    "ok": true,
+    "detail": "click Settings tab"
+  },
+  {
+    "id": "2-settings-project-fields",
+    "ok": true,
+    "detail": "Project tab docs-repo URL input count=1"
+  },
+  {
+    "id": "2-summary-state",
+    "ok": true,
+    "detail": "summary=Off"
+  },
+  {
+    "id": "3-files-repos-tab",
+    "ok": true,
+    "detail": "click Files & Repos tab"
+  },
+  {
+    "id": "3-files-repos-fields",
+    "ok": true,
+    "detail": "Files & Repos URL input count=1"
+  },
+  {
+    "id": "3-status-line",
+    "ok": true,
+    "detail": "status=Disabled — KainBain docs and state live inside the main repo. Set the URL below to move all new docs/state into a separa"
+  },
+  {
+    "id": "4-save",
+    "ok": true,
+    "detail": "click Save Configuration"
+  },
+  {
+    "id": "4-status-enabled",
+    "ok": false,
+    "detail": "status after save: Disabled — KainBain docs and state live inside the main repo. Set the URL below to move all new docs/state into a separate (usually private)"
+  },
+  {
+    "id": "4-pill-on",
+    "ok": false,
+    "detail": "pill data-state=? text=(none)"
+  },
+  {
+    "id": "5-pill-click",
+    "ok": false,
+    "detail": "click header pill"
+  },
+  {
+    "id": "5-pill-lands-files-repos",
+    "ok": false,
+    "detail": "url=http://127.0.0.1:3177/"
+  },
+  {
+    "id": "6-explorer-chip",
+    "ok": false,
+    "detail": "chip count=0 state=?"
+  },
+  {
+    "id": "7-create-dialog-fields",
+    "ok": true,
+    "detail": "create dialog docs URL visible=true"
+  },
+  {
+    "id": "7-create-advanced-heading",
+    "ok": true,
+    "detail": "advanced block present"
+  },
+  {
+    "id": "8-adopt-dialog-fields",
+    "ok": true,
+    "detail": "adopt dialog docs URL visible=true"
+  },
+  {
+    "id": "9-search-stealth",
+    "ok": true,
+    "detail": "search \"stealth\" shows docs-repo result"
+  },
+  {
+    "id": "10-system-pointer",
+    "ok": true,
+    "detail": "pointer count=1"
+  },
+  {
+    "id": "11-narrow-pill",
+    "ok": false,
+    "detail": "1024px pill visible=false"
+  }
+]
