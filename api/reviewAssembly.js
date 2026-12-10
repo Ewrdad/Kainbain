@@ -404,14 +404,12 @@ export async function buildTaskReview(deps, projectCwd, projectId, taskId) {
 		? task.reviewBaseline
 		: null;
 	const localKnown =
-		taskBranch && (await branchExists(projectCwd, taskBranch));
+		Boolean(taskBranch) && (await branchExists(projectCwd, taskBranch));
 	// Remote-aware head: origin/<branch> when it carries commits the local
 	// ref lacks (ahead or diverged), else the local branch. Null only when
 	// neither copy exists — the missing-branch empty state below.
 	const headRef = taskBranch
-		? await resolveReviewHead(projectCwd, taskBranch, {
-				localKnown: Boolean(localKnown),
-			})
+		? await resolveReviewHead(projectCwd, taskBranch, { localKnown })
 		: null;
 	if (!headRef) {
 		// The frozen baseline still renders when the task branch itself is
