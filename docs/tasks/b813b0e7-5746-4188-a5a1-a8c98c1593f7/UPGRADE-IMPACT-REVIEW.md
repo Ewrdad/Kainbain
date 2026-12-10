@@ -58,3 +58,12 @@ plus tests). The latest CI failure (`automated-test-2-failure-20261210-203458.md
 is the Dependency Audit Gate on a new `dompurify` advisory
 (`#1251466`/`#1251537`), unrelated to this change and not an upgrade
 breakage.
+
+Re-check (docs-only stage, no code changed): the CI report shows Unit
+Tests (api/frontend/runner), Linting (api/frontend), Frontend Build,
+Security Script Tests, Dependency Check, Proof Hygiene, Binary Guard,
+Harness Self-Tests, and Container Tests all PASS; the only failure is
+the Dependency Audit Gate on the `dompurify` advisory. The
+`api/git/remote.js` split is move-only (same function bodies in
+`api/git/remote/*.js`, re-exported under the same names), so existing
+importers need no migration. Verdict stands: no upgrade breakage.
