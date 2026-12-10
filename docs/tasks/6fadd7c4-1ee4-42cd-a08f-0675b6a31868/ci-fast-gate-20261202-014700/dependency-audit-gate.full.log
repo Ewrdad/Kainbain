@@ -1,0 +1,13 @@
+check-dep-audit: allowlist entry #1243084 matched no current finding — remove it if the fix landed.
+check-dep-audit: 10 non-allowlisted high/critical finding(s):
+  - [critical] @earendil-works/pi-coding-agent@api range >=0.75.4 (#1250823 cross-spawn: Command injection on Windows when spawning batch files; #1251016 minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`); #1251034 minimatch: minimatch.escape() output matches more or less than the literal input; #1251035 minimatch: Global pattern cache retains large expansions, enabling memory exhaustion)
+  - [critical] @earendil-works/pi-mcp@api range >=0.99.0 (#1250823 cross-spawn: Command injection on Windows when spawning batch files)
+  - [critical] @opencode-ai/sdk@api range <=0.0.0-beta-202608110357 || >=1.3.14 (#1250823 cross-spawn: Command injection on Windows when spawning batch files)
+  - [critical] cross-spawn@api range 7.0.0 - 7.0.6 (#1250823 cross-spawn: Command injection on Windows when spawning batch files)
+  - [high] minimatch@api range 7.4.0 - 11.0.7 (#1251016 minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`); #1251034 minimatch: minimatch.escape() output matches more or less than the literal input; #1251035 minimatch: Global pattern cache retains large expansions, enabling memory exhaustion)
+  - [high] ws@api range 8.0.0 - 8.22.2 (#1251030 ws: Memory exhaustion DoS via unbounded automatic pong responses)
+  - [critical] cross-spawn@frontend range 7.0.0 - 7.0.6 (#1250823 cross-spawn: Command injection on Windows when spawning batch files)
+  - [high] minimatch@frontend range 7.4.0 - 11.0.7 (#1251016 minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`); #1251034 minimatch: minimatch.escape() output matches more or less than the literal input; #1251035 minimatch: Global pattern cache retains large expansions, enabling memory exhaustion)
+  - [high] react-router@frontend range 7.0.0 - 7.18.4 (#1250826 React Router: Unauthenticated denial of service via unbounded route-manifest path expansion during SSR document rendering; #1250828 React Router: Prototype Pollution via Vendored turbo-stream Deserializer)
+  - [high] ws@frontend range 8.0.0 - 8.22.2 (#1251030 ws: Memory exhaustion DoS via unbounded automatic pong responses)
+Fix the finding (preferred) or add a dated entry to scripts/dep-audit-allowlist.json.
