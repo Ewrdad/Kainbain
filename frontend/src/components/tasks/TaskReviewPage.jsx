@@ -10,6 +10,8 @@ import { approvalCopy, isTerminalHumanApproval } from '../stageTypes';
 import { resolveCheckpointState } from './checkpointState';
 import { formatTaskKey } from './taskFormatters';
 import { buildCheckoutCommand } from './taskBranch';
+import { HiddenTaskFilesHint } from './HiddenTaskFilesHint';
+import { resolveHiddenTaskFilesCount } from './resolveHiddenTaskFilesCount';
 import { MarkdownViewer } from '../common/MarkdownViewer';
 import { DiffView } from '../review/DiffView';
 import { FileDiffList } from '../review/FileDiffList';
@@ -155,6 +157,12 @@ export function TaskReviewPage({ task: propTask, onBack }) {
   // browsed and line-commented in their own tab instead of the Files tab.
   const reports = useMemo(() => (Array.isArray(data?.reports) ? data.reports : []), [data]);
   const hasReports = reports.length > 0;
+  // Hidden task files (docs-only stages): the API strips docs/tasks/** from
+  // the diff, so a positive count here explains an otherwise blank Files view.
+  // The resolver fails safe to 0 on any malformed count (see its JSDoc).
+  const hiddenTaskFilesCount = resolveHiddenTaskFilesCount({
+    filteredTaskFilesCount: data?.filteredTaskFilesCount,
+  });
   const selectedReport = useMemo(() => {
     if (reports.length === 0) return null;
     // Match across `./` spellings: a previously selected path stored in either
@@ -575,18 +583,16 @@ export function TaskReviewPage({ task: propTask, onBack }) {
       ) : !hasReviewFiles && !hasReports ? (
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="max-w-md p-6 bg-surface-container border border-border-standard rounded-sm text-xs font-mono text-text-muted space-y-2">
-            <p
-              data-testid={data.filteredTaskFilesCount > 0 ? 'filtered-task-files-hint' : undefined}
-            >
-              {data.filteredTaskFilesCount > 0
-                ? 'No reviewable code changes; task files are shown in Reports.'
+            <p>
+              {hiddenTaskFilesCount > 0
+                ? 'No reviewable code changes.'
                 : data.reason || 'Nothing to review yet — the agent has not modified any files.'}
             </p>
-            {data.filteredTaskFilesCount > 0 && (
-              <p className="text-[11px]">
-                {data.filteredTaskFilesCount} task file(s) hidden from this view.
-              </p>
-            )}
+            {/* No Reports tab exists in this state, so the hint omits the pointer. */}
+            <HiddenTaskFilesHint
+              hiddenTaskFilesCount={hiddenTaskFilesCount}
+              reportsTabExists={false}
+            />
           </div>
         </div>
       ) : (
@@ -613,16 +619,15 @@ export function TaskReviewPage({ task: propTask, onBack }) {
               !hasReviewFiles ? (
                 <div className="p-6 text-xs font-mono text-text-muted space-y-2">
                   <p>
-                    {data.filteredTaskFilesCount > 0
+                    {hiddenTaskFilesCount > 0
                       ? 'No reviewable code changes; task files are shown in Reports.'
                       : data.reason ||
                         'Nothing to review yet — the agent has not modified any files.'}
                   </p>
-                  {data.filteredTaskFilesCount > 0 && hasReports && (
-                    <p className="text-[11px]" data-testid="filtered-task-files-hint">
-                      {data.filteredTaskFilesCount} task file(s) hidden — see the Reports tab.
-                    </p>
-                  )}
+                  <HiddenTaskFilesHint
+                    hiddenTaskFilesCount={hiddenTaskFilesCount}
+                    reportsTabExists={hasReports}
+                  />
                   {hasReports && (
                     <button
                       type="button"
