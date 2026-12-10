@@ -520,10 +520,9 @@ test('create project modal shows the docs repo fields always visible (no disclos
   // No disclosure button: the heading names the option and the fields are
   // always rendered — a collapsed toggle hid them so well reviewers could
   // not find the setting (Cant see settings in the Ui).
-  expect(screen.getByText(/Advanced options: separate docs repo/i)).toBeInTheDocument();
+  expect(screen.getAllByText(/Separate Docs Repository \(optional\)/i).length).toBeGreaterThan(0);
   expect(screen.getByLabelText('Docs Repository URL (optional)')).toBeInTheDocument();
   expect(screen.getByLabelText('Docs Repo Local Path (optional)')).toBeInTheDocument();
-  expect(screen.getByText(/Separate Docs Repository \(optional\)/i)).toBeInTheDocument();
   // Fields are in the first viewport directly after Project Name.
   expect(screen.getByLabelText('Docs Repository URL (optional)')).toBeVisible();
 });
@@ -587,10 +586,9 @@ test('adopt modal shows the docs repo fields always visible on import (no disclo
   fireEvent.click(screen.getByText('+ Add Existing Project…'));
   // Import is where shared/public repos must keep KainBain traces out, so
   // the fields are always rendered directly after Project Directory.
-  expect(screen.getByText(/Advanced options: separate docs repo/i)).toBeInTheDocument();
+  expect(screen.getAllByText(/Separate Docs Repository \(optional\)/i).length).toBeGreaterThan(0);
   expect(screen.getByLabelText('Docs Repository URL (optional)')).toBeInTheDocument();
   expect(screen.getByLabelText('Docs Repo Local Path (optional)')).toBeInTheDocument();
-  expect(screen.getByText(/Separate Docs Repository \(optional\)/i)).toBeInTheDocument();
 });
 
 test('adopt modal forwards docs repo URL and optional local path from the Advanced section', async () => {
@@ -920,8 +918,8 @@ test('onboarding empty-state events open the create and adopt dialogs', () => {
 
 // Persistent header docs-repo pill (Cant see settings in the Ui): the main
 // board showed zero mention of the setting, so the header carries an
-// always-visible Docs On/Off pointer that deep-links to Files & Repos.
-test('header shows the Docs Off pill when the project has no docs repo and jumps to Files & Repos', () => {
+// always-visible Docs Repo On/Off pointer that deep-links to Files & Repos.
+test('header shows the Docs Repo Off pill when the project has no docs repo and jumps to Files & Repos', () => {
   const setView = vi.fn();
   renderWithKainBain(<Header />, {
     projects: [
@@ -934,13 +932,13 @@ test('header shows the Docs Off pill when the project has no docs repo and jumps
   expect(pill).toBeInTheDocument();
   expect(pill).toBeVisible();
   expect(pill).toHaveAttribute('data-state', 'off');
-  expect(pill).toHaveTextContent(/Docs Off/);
+  expect(pill).toHaveTextContent(/Docs Repo Off/);
   expect(pill.getAttribute('aria-label')).toMatch(/Separate Docs Repository: Off/);
   fireEvent.click(pill);
   expect(setView).toHaveBeenCalledWith('settings', { section: 'files-repos' });
 });
 
-test('header shows the Docs On pill when the project has a docs repo', () => {
+test('header shows the Docs Repo On pill when the project has a docs repo', () => {
   renderWithKainBain(<Header />, {
     projects: [
       {
@@ -954,7 +952,7 @@ test('header shows the Docs On pill when the project has a docs repo', () => {
   });
   const pill = screen.getByTestId('header-docs-repo-pill');
   expect(pill).toHaveAttribute('data-state', 'on');
-  expect(pill).toHaveTextContent(/Docs On/);
+  expect(pill).toHaveTextContent(/Docs Repo On/);
 });
 
 test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {

@@ -230,7 +230,7 @@ export function ProjectExplorer() {
 
   // Separate docs repo (stealth mode) status, string-safe so a malformed
   // `docsRepo` record reads as Off instead of throwing (same guard as the
-  // header `Docs On/Off` pill).
+  // header `Docs Repo On/Off` pill).
   const hasDocsRepo = Boolean(
     typeof activeProject?.docsRepo?.url === 'string' &&
       activeProject.docsRepo.url.trim() !== '',
@@ -324,7 +324,7 @@ export function ProjectExplorer() {
               }`}
             >
               <span aria-hidden="true">📚</span>
-              <span>Docs {hasDocsRepo ? 'On' : 'Off'}</span>
+              <span>Docs Repo {hasDocsRepo ? 'On' : 'Off'}</span>
             </button>
           )}
 

@@ -723,7 +723,7 @@ export function Header() {
                 <span className="shrink-0" aria-hidden="true">
                   📚
                 </span>
-                <span className="whitespace-nowrap">Docs {hasDocsRepo ? 'On' : 'Off'}</span>
+                <span className="whitespace-nowrap">Docs Repo {hasDocsRepo ? 'On' : 'Off'}</span>
               </button>
             </InfoTooltip>
           )}
@@ -854,7 +854,7 @@ export function Header() {
                 the setting at all (Cant see settings in the Ui). */}
             <div id="create-project-advanced">
               <p className="text-[11px] font-bold uppercase tracking-widest text-text-muted">
-                Advanced options: separate docs repo
+                Separate Docs Repository (optional)
               </p>
               <div className="mt-3">
                 <DocsRepoFields
@@ -984,7 +984,7 @@ export function Header() {
                 reviewers could not find the setting at all. */}
             <div id="adopt-project-advanced">
               <p className="text-[11px] font-bold uppercase tracking-widest text-text-muted">
-                Advanced options: separate docs repo
+                Separate Docs Repository (optional)
               </p>
               <div className="mt-3">
                 <DocsRepoFields

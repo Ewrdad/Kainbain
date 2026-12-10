@@ -226,7 +226,7 @@ describe('ProjectExplorer Component', () => {
     });
 
     const chip = screen.getByTestId('explorer-docs-repo-chip');
-    expect(chip).toHaveTextContent('Docs Off');
+    expect(chip).toHaveTextContent('Docs Repo Off');
     expect(chip).toHaveAttribute('data-state', 'off');
     expect(chip).toHaveAttribute(
       'aria-label',
@@ -253,7 +253,7 @@ describe('ProjectExplorer Component', () => {
     });
 
     const chip = screen.getByTestId('explorer-docs-repo-chip');
-    expect(chip).toHaveTextContent('Docs On');
+    expect(chip).toHaveTextContent('Docs Repo On');
     expect(chip).toHaveAttribute('data-state', 'on');
   });
 
