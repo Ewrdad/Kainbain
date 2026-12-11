@@ -3,6 +3,7 @@ import {
 	DEFAULT_MUSE_MSP_TURN_SETTLE_GRACE_MS,
 	resolveMuseMspApprovalDecision,
 } from "./museMspSupport.js";
+import { resolveMuseContributorModeOverride } from "./resolveMuseContributorModeOverride.js";
 
 /**
  * How long a turn may stay unsettled after the watchdog's `turn/interrupt`
@@ -251,7 +252,20 @@ export function createMuseMspSession(project, meta, harness, { initialModel = nu
 	}
 
 	async function startHost({ resume = false } = {}) {
-		lease = await harness.hostPool.acquire(project.cwd, {
+		const contributorMode = resolveMuseContributorModeOverride({
+			modelId: activeModel?.id ?? null,
+			provider: activeModel?.provider ?? null,
+			extraArgs: harness.mspExtraArgs,
+		});
+		const poolKey = contributorMode
+			? `${project.cwd}\0contributor=${contributorMode}`
+			: project.cwd;
+		if (contributorMode) {
+			log(
+				`overriding contributor mode to '${contributorMode}' on muse serve host for '${activeModel?.id}' (no -contributor variant in muse model catalog)`,
+			);
+		}
+		lease = await harness.hostPool.acquire(poolKey, {
 			onHostDeath: handleHostDeath,
 		});
 		runtime = lease.runtime;

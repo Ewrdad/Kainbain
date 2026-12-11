@@ -70,6 +70,28 @@ describe("museMspSupport — serve spawn guard", () => {
 			"off",
 		]);
 	});
+
+	it("appends --contributor-mode from contributorMode unless extraArgs already sets it", () => {
+		const plan = buildMuseServeSpawnPlan({
+			workspaceDir: "/repo",
+			contributorMode: "off",
+			settings: { provider: "meta", yolo: false, trustWorkspace: false, noSessionLog: false },
+		});
+		expect(plan.args).toEqual(["serve", "--provider", "meta", "--contributor-mode", "off"]);
+
+		const explicit = buildMuseServeSpawnPlan({
+			workspaceDir: "/repo",
+			contributorMode: "off",
+			settings: {
+				provider: "meta",
+				yolo: false,
+				trustWorkspace: false,
+				noSessionLog: false,
+				mspExtraArgs: "--contributor-mode on",
+			},
+		});
+		expect(explicit.args).toEqual(["serve", "--provider", "meta", "--contributor-mode", "on"]);
+	});
 });
 
 describe("museMspSupport — env + handshake", () => {

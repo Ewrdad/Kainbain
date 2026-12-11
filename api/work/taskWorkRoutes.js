@@ -12,6 +12,7 @@ import { resolveStagesForTask } from "../flow/taskScheduler.js";
 import { normalizeSurveyFileName, readSurvey, resolveQuestionMeOutputFile, resolveSurveyPath, saveSurveyAnswers, withSurveyFileWriteLock } from "./taskSurvey.js";
 import { stageHasQuestionMe, unansweredRequired } from "../../shared/survey.js";
 import { ensureSurveyImages, persistChosenSurveyImages, resolveImageGenProvider } from "../imageGen/surveyImages.js";
+import { validateFeedbackForTask } from "./validateFeedbackAssets.js";
 import { ingestOutOfTaskRefs } from "./taskAssets.js";
 import { commitTaskAssets } from "./commitTaskAssets.js";
 import { config } from "../config.js";
@@ -433,9 +434,33 @@ export async function registerTaskWorkRoutes(app, deps) {
 					}
 				}
 
+				// Warn-only submit-time check on the birth goal: creation must never
+				// wedge on eventual-consistency uploads (images land after the task
+				// exists), so dangling refs here ride along as `feedbackWarnings`
+				// for API clients instead of refusing. Healthy creates stay
+				// byte-identical (no warnings key at all).
+				// Validates the POST-ingest goal (`task.goal`): files the ingest
+				// just copied are on disk and pass, and only `assets/*` refs
+				// are checked, so an ingested goal is never falsely warned.
+				const birthWarnings = validateFeedbackForTask({
+					projectCwd: ctx.project?.cwd,
+					taskId: task.id,
+					branch: task.branch,
+					docsProject: ctx.project,
+					text: task.goal,
+				});
+
 				return {
 					...task,
 					curatedPrompt: finalPrompt,
+					...(!birthWarnings.ok
+						? {
+								feedbackWarnings: {
+									missing: birthWarnings.missing,
+									imageOnly: birthWarnings.imageOnly,
+								},
+							}
+						: {}),
 					...(ingestedAttachments.length > 0 ? { ingestedAttachments } : {}),
 				};
 			},
@@ -547,6 +572,27 @@ export async function registerTaskWorkRoutes(app, deps) {
 			});
 			}
 			taskStore._recordHistory(updated, request.actor?.kind === "api-key" ? `Task details edited by api-key:${request.actor.name}` : "Task details edited");
+			// Warn-only goal check (never a refusal): goal edits arrive from the
+			// auto-saving editor and from automation, so a dangling ref rides
+			// along as `feedbackWarnings` instead of wedging the save. Healthy
+			// edits stay byte-identical. `updates.goal` is already the
+			// post-ingest text (see the ingest above), so ingested refs pass.
+			let feedbackWarnings = null;
+			if (typeof updates.goal === "string") {
+				const goalWarnings = validateFeedbackForTask({
+					projectCwd: project?.cwd,
+					taskId: task.id,
+					branch: updated?.branch || task.branch,
+					docsProject: project,
+					text: updates.goal,
+				});
+				if (!goalWarnings.ok) {
+					feedbackWarnings = {
+						missing: goalWarnings.missing,
+						imageOnly: goalWarnings.imageOnly,
+					};
+				}
+			}
 			if (ingestedAttachments.length > 0) {
 				try {
 					taskStore._recordHistory?.(
@@ -563,7 +609,14 @@ export async function registerTaskWorkRoutes(app, deps) {
 				} catch {
 					// Best-effort: the update already landed.
 				}
-				return { ...updated, ingestedAttachments };
+				return {
+					...updated,
+					ingestedAttachments,
+					...(feedbackWarnings ? { feedbackWarnings } : {}),
+				};
+			}
+			if (feedbackWarnings) {
+				return { ...updated, feedbackWarnings };
 			}
 			return updated;
 		},
