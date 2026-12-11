@@ -851,20 +851,16 @@ export function Header() {
             {/* Separate docs repo: always visible directly after Project Name
                 so it is in the first viewport. No disclosure button — a
                 collapsed Advanced hid this so well reviewers could not find
-                the setting at all (Cant see settings in the Ui). */}
+                the setting at all (Cant see settings in the Ui). The heading
+                lives inside DocsRepoFields, so it renders exactly once. */}
             <div id="create-project-advanced">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-text-muted">
-                Separate Docs Repository (optional)
-              </p>
-              <div className="mt-3">
-                <DocsRepoFields
-                  docsRepoUrl={newProjDocsRepoUrl}
-                  setDocsRepoUrl={setNewProjDocsRepoUrl}
-                  docsRepoLocalPath={newProjDocsRepoPath}
-                  setDocsRepoLocalPath={setNewProjDocsRepoPath}
-                  showLocalPath
-                />
-              </div>
+              <DocsRepoFields
+                docsRepoUrl={newProjDocsRepoUrl}
+                setDocsRepoUrl={setNewProjDocsRepoUrl}
+                docsRepoLocalPath={newProjDocsRepoPath}
+                setDocsRepoLocalPath={setNewProjDocsRepoPath}
+                showLocalPath
+              />
             </div>
 
             <div>
@@ -981,20 +977,16 @@ export function Header() {
             {/* Separate docs repo: always visible directly after Project
                 Directory so it is in the first viewport on import. No
                 disclosure button — a collapsed toggle hid this so well
-                reviewers could not find the setting at all. */}
+                reviewers could not find the setting at all. The heading
+                lives inside DocsRepoFields, so it renders exactly once. */}
             <div id="adopt-project-advanced">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-text-muted">
-                Separate Docs Repository (optional)
-              </p>
-              <div className="mt-3">
-                <DocsRepoFields
-                  docsRepoUrl={adoptDocsRepoUrl}
-                  setDocsRepoUrl={setAdoptDocsRepoUrl}
-                  docsRepoLocalPath={adoptDocsRepoPath}
-                  setDocsRepoLocalPath={setAdoptDocsRepoPath}
-                  showLocalPath
-                />
-              </div>
+              <DocsRepoFields
+                docsRepoUrl={adoptDocsRepoUrl}
+                setDocsRepoUrl={setAdoptDocsRepoUrl}
+                docsRepoLocalPath={adoptDocsRepoPath}
+                setDocsRepoLocalPath={setAdoptDocsRepoPath}
+                showLocalPath
+              />
             </div>
 
             <div>
