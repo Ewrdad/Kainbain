@@ -81,13 +81,14 @@ export function TabNavigator() {
               <span aria-hidden="true" className="text-xs">
                 {tab.icon}
               </span>
-              {/* Labels show from lg: below xl the Settings tab was a bare
-                  gear icon and the word "Settings" appeared nowhere in the
-                  header ("Cant see settings in the Ui"). The labeled strip
-                  (~880px with brand/project/pill) fits lg=1024; below that
-                  the strip stays icon-only and the aria-label above names
-                  each button. */}
-              <span className="hidden lg:inline">{tab.label}</span>
+              {/* Labels are always visible at every width: responsively
+                  hiding them (xl, then lg) left the Settings tab a bare
+                  gear icon below the breakpoint and the word "Settings"
+                  appeared nowhere in the header ("Cant see settings in
+                  the Ui", still reported at 900px windows). The tab row
+                  scrolls horizontally on phones, so labelled tabs stay
+                  reachable without hiding the words. */}
+              <span>{tab.label}</span>
             </button>
           </InfoTooltip>
         );

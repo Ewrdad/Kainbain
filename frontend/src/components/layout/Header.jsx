@@ -685,9 +685,11 @@ export function Header() {
         </div>
 
         {/* Row B on mobile, middle strip on desktop: tab navigation plus the
-            secondary quick-links. Scrolls internally below sm (reachable, not
-            buried); overflow-visible on desktop so InfoTooltip popovers are
-            never clipped. DOM order is unchanged (brand → project → tabs →
+            secondary quick-links. Always scrolls internally (reachable, not
+            buried, and never overlapping the pinned right controls now that
+            tab labels are always visible); InfoTooltip popovers portal to
+            fixed position so they are never clipped by the scroll strip.
+            DOM order is unchanged (brand → project → tabs →
             app link → monitor → menu) so keyboard tab order stays logical.
             Task 34793321: folds away on phones while the board toolbar is
             collapsed (search + stage tabs stay pinned); every collapse
@@ -696,7 +698,7 @@ export function Header() {
           data-testid="header-tab-row"
           onFocusCapture={isToolbarCollapsed ? handleHeaderFocusExpand : undefined}
           aria-hidden={isToolbarCollapsed}
-          className={`order-3 sm:order-2 flex w-full sm:w-auto sm:flex-1 min-w-0 items-center gap-1 sm:gap-2 overflow-x-auto sm:overflow-visible custom-scrollbar transition-all duration-200 motion-reduce:transition-none ${
+          className={`order-3 sm:order-2 flex w-full sm:w-auto sm:flex-1 min-w-0 items-center gap-1 sm:gap-2 overflow-x-auto custom-scrollbar transition-all duration-200 motion-reduce:transition-none ${
             isToolbarCollapsed
               ? 'max-md:max-h-0 max-md:opacity-0 max-md:overflow-hidden max-md:py-0 max-md:pointer-events-none max-md:border-0'
               : ''
