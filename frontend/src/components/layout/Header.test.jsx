@@ -1023,6 +1023,41 @@ test('header stacks the tab row below lg so Settings is never covered by the pin
   expect(pinned.className).toContain('lg:order-3');
 });
 
+// Stage 55: at 320px the horizontally scrolling tab strip clipped the
+// across-the-board labelled Settings tab off the right edge (measured
+// live: rect right edge 346px > 320px viewport; Retrospective was fully
+// off-screen) with no scroll affordance — "Cant see settings in the Ui"
+// again. Below sm the strip must wrap instead of scrolling so every tab
+// is fully visible; the scroll behaviour only starts at sm.
+test('header tab row wraps below sm so the Settings tab is fully visible at phone widths', () => {
+  renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: null },
+    ],
+    activeProjectId: 'proj-1',
+  });
+  const tabRow = screen.getByTestId('header-tab-row');
+  expect(tabRow.className).toContain('flex-wrap');
+  expect(tabRow.className).toContain('sm:flex-nowrap');
+  expect(tabRow.className).toContain('sm:overflow-x-auto');
+  expect(tabRow.className).not.toMatch(/(^|\s)overflow-x-auto(\s|$)/);
+  // The TabNavigator wrapper must be allowed to wrap too: a shrink-0,
+  // nowrap inner flex would keep the tabs on one clipped line regardless
+  // of the outer row.
+  const tabWrap = tabRow.firstElementChild;
+  expect(tabWrap.className).toContain('flex-wrap');
+  expect(tabWrap.className).toContain('sm:flex-nowrap');
+  expect(tabWrap.className).not.toMatch(/(^|\s)shrink-0(\s|$)/);
+  // The nav inside the wrapper is the actual single-line flex: it must
+  // wrap below sm as well, or the tabs stay on one clipped line.
+  const nav = tabRow.querySelector('nav[aria-label="Primary navigation"]');
+  expect(nav).not.toBeNull();
+  expect(nav.className).toContain('flex-wrap');
+  expect(nav.className).toContain('sm:flex-nowrap');
+  expect(nav.className).not.toMatch(/(^|\s)shrink-0(\s|$)/);
+  expect(screen.getByRole('button', { name: /^settings$/i })).toBeInTheDocument();
+});
+
 test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {
   renderWithKainBain(<Header />, { projects: [], activeProjectId: null });
   expect(screen.queryByTestId('header-docs-repo-pill')).not.toBeInTheDocument();

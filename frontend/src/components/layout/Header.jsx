@@ -691,10 +691,14 @@ export function Header() {
         </div>
 
         {/* Row B on mobile, middle strip on desktop: tab navigation plus the
-            secondary quick-links. Always scrolls internally (reachable, not
-            buried, and never overlapping the pinned right controls now that
-            tab labels are always visible); InfoTooltip popovers portal to
-            fixed position so they are never clipped by the scroll strip.
+            secondary quick-links. Below sm the row WRAPS (no sideways
+            scroll): at 320px the scrolling strip clipped the labelled
+            Settings tab off the right edge (right edge 346px measured
+            live) with no scroll affordance. From sm up it scrolls
+            internally as before (reachable, not buried, and never
+            overlapping the pinned right controls now that tab labels are
+            always visible); InfoTooltip popovers portal to fixed position
+            so they are never clipped by the scroll strip.
             DOM order is unchanged (brand → project → tabs →
             app link → monitor → menu) so keyboard tab order stays logical.
             Task 34793321: folds away on phones while the board toolbar is
@@ -704,14 +708,16 @@ export function Header() {
           data-testid="header-tab-row"
           onFocusCapture={isToolbarCollapsed ? handleHeaderFocusExpand : undefined}
           aria-hidden={isToolbarCollapsed}
-          className={`order-3 lg:order-2 flex w-full lg:w-auto lg:flex-1 min-w-0 items-center gap-1 sm:gap-2 overflow-x-auto custom-scrollbar transition-all duration-200 motion-reduce:transition-none ${
+          className={`order-3 lg:order-2 flex flex-wrap sm:flex-nowrap w-full lg:w-auto lg:flex-1 min-w-0 items-center gap-1 sm:gap-2 sm:overflow-x-auto custom-scrollbar transition-all duration-200 motion-reduce:transition-none ${
             isToolbarCollapsed
               ? 'max-md:max-h-0 max-md:opacity-0 max-md:overflow-hidden max-md:py-0 max-md:pointer-events-none max-md:border-0'
               : ''
           }`}
         >
-          {/* Consolidated Tab Navigator (#20, #12, #15) */}
-          <div className="flex items-center shrink-0">
+          {/* Consolidated Tab Navigator (#20, #12, #15). The wrapper wraps
+              below sm with the row above; from sm it is the shrink-0
+              single line the scrolling strip expects. */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center sm:shrink-0">
             <TabNavigator />
           </div>
 

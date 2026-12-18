@@ -53,8 +53,10 @@ export function TabNavigator() {
   const { view, setView } = useKainBain();
   const isOrchestratorActive = view === 'orchestrator' || view === 'tasks';
 
+  // Wraps below sm (with the header tab row) so no labelled tab can be
+  // clipped off-screen at phone widths; single shrink-0 line from sm.
   return (
-    <nav className="flex items-center gap-0.5 sm:gap-1 shrink-0 min-w-0" aria-label="Primary navigation">
+    <nav className="flex flex-wrap sm:flex-nowrap items-center gap-0.5 sm:gap-1 sm:shrink-0 min-w-0" aria-label="Primary navigation">
       {TABS.map((tab) => {
         const isActive = tab.id === 'orchestrator' ? isOrchestratorActive : view === tab.id;
 
