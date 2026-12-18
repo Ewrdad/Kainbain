@@ -996,6 +996,33 @@ test('header Docs pill is in the pinned controls, never clipped inside the scrol
   expect(pinned.contains(pill)).toBe(true);
 });
 
+// Stage 54: at 768px the single-row sm..lg header squeezed the labelled
+// tab strip under the shrink-0 pinned cluster — the Docs Repo pill painted
+// over the Settings tab, leaving only its gear icon visible in the live
+// UI. Below lg the header already wraps (Row A + Row B), so the contract
+// must hold until lg: header wraps, tab row is a full-width order-3 row,
+// and only at lg does it become the middle flex-1 strip of one row.
+test('header stacks the tab row below lg so Settings is never covered by the pinned pill', () => {
+  const { container } = renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: null },
+    ],
+    activeProjectId: 'proj-1',
+  });
+  const header = container.querySelector('header');
+  expect(header.className).toContain('flex-wrap');
+  expect(header.className).toContain('lg:flex-nowrap');
+  expect(header.className).not.toContain('sm:flex-nowrap');
+  const tabRow = screen.getByTestId('header-tab-row');
+  expect(tabRow.className).toContain('order-3');
+  expect(tabRow.className).toContain('lg:order-2');
+  expect(tabRow.className).toContain('w-full');
+  expect(tabRow.className).toContain('lg:flex-1');
+  const pinned = screen.getByTestId('header-pinned-controls');
+  expect(pinned.className).toContain('order-2');
+  expect(pinned.className).toContain('lg:order-3');
+});
+
 test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {
   renderWithKainBain(<Header />, { projects: [], activeProjectId: null });
   expect(screen.queryByTestId('header-docs-repo-pill')).not.toBeInTheDocument();

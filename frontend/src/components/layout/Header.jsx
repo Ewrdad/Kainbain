@@ -583,14 +583,20 @@ export function Header() {
        * @description The header is a flexible region plus a pinned region that
        *   can never overlap: the flexible regions carry only width-bounded
        *   content (truncating pill) or scroll internally (Row B), while the
-       *   pinned controls stay shrink-0. Below sm the bar stacks into Row A
+       *   pinned controls stay shrink-0. Below lg the bar stacks into Row A
        *   (brand + project + pinned controls) and Row B (tab strip + app
-       *   link, horizontally scrollable); at sm and above it is the original
+       *   link, horizontally scrollable); at lg and above it is the original
        *   single 64px row. Label reveals wait for xl so the 640-1279px band
        *   fits (the expanded row needs ~1061px, which even lg cannot hold).
+       *   The stacking breakpoint is lg, not sm: in the sm..lg single-row
+       *   band the labelled tabs (~477px) plus the shrink-0 pinned cluster
+       *   (~277px) plus brand/project (~190px) exceed the viewport, so the
+       *   tab strip scrolled under the pinned pill — at 768px the Docs Repo
+       *   pill painted over the Settings tab, leaving only its gear icon
+       *   visible ("Cant see settings in the Ui", still reported live).
        ***/}
       <header
-        className="border-b border-border-standard bg-surface flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1 px-2 sm:px-6 pb-1 sm:pb-0 sm:h-16 sticky top-0 z-40"
+        className="border-b border-border-standard bg-surface flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2 gap-y-1 px-2 sm:px-6 pb-1 lg:pb-0 lg:h-16 sticky top-0 z-40"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
         {/* Row A on mobile, left cluster on desktop. Children are
@@ -698,7 +704,7 @@ export function Header() {
           data-testid="header-tab-row"
           onFocusCapture={isToolbarCollapsed ? handleHeaderFocusExpand : undefined}
           aria-hidden={isToolbarCollapsed}
-          className={`order-3 sm:order-2 flex w-full sm:w-auto sm:flex-1 min-w-0 items-center gap-1 sm:gap-2 overflow-x-auto custom-scrollbar transition-all duration-200 motion-reduce:transition-none ${
+          className={`order-3 lg:order-2 flex w-full lg:w-auto lg:flex-1 min-w-0 items-center gap-1 sm:gap-2 overflow-x-auto custom-scrollbar transition-all duration-200 motion-reduce:transition-none ${
             isToolbarCollapsed
               ? 'max-md:max-h-0 max-md:opacity-0 max-md:overflow-hidden max-md:py-0 max-md:pointer-events-none max-md:border-0'
               : ''
@@ -761,7 +767,7 @@ export function Header() {
             shrunk. Sits on Row A beside brand + project on mobile. */}
         <div
           data-testid="header-pinned-controls"
-          className="order-2 sm:order-3 ml-auto sm:ml-0 flex items-center gap-1 sm:gap-2 shrink-0"
+          className="order-2 lg:order-3 ml-auto lg:ml-0 flex items-center gap-1 sm:gap-2 shrink-0"
         >
           {/* Separate docs repo (stealth mode) status pill: persistent on
               every view (except monitor/system-settings which hide the
