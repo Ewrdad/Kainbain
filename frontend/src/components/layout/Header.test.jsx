@@ -245,6 +245,19 @@ test('getSystemMenuItems exposes a system-settings entry that closes the menu an
   expect(openSystemSettings).toHaveBeenCalledWith({ setView });
 });
 
+test('getSystemMenuItems exposes a project-settings entry that opens Files & Repos (docs-repo settings)', () => {
+  const setIsOpen = vi.fn();
+  const setView = vi.fn();
+  const items = getSystemMenuItems({ setIsOpen, setView });
+  const entry = items.find((item) => item.key === 'project-settings');
+  expect(entry).toBeDefined();
+  expect(entry.label).toBe('Project Settings');
+  expect(entry.desc).toMatch(/stealth mode/i);
+  entry.onClick();
+  expect(setIsOpen).toHaveBeenCalledWith(false);
+  expect(setView).toHaveBeenCalledWith('settings', { section: 'files-repos' });
+});
+
 test('getSystemMenuItems exposes a compact-monitor entry right after Docs', () => {
   window.sessionStorage.clear();
   const setIsOpen = vi.fn();

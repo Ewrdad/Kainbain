@@ -106,6 +106,21 @@ export function getSystemMenuItems({
       },
     },
     {
+      // Project Settings was unreachable from this menu: hunting for
+      // "settings" here landed only on System Settings, so the per-project
+      // Separate Docs Repository fields stayed invisible. Deep-link
+      // straight to Files & Repos, where those fields live at the top.
+      key: 'project-settings',
+      icon: '📂',
+      label: 'Project Settings',
+      desc: 'Stealth mode: private repo for KainBain state, paths & repos',
+      shortcut: '3',
+      onClick: () => {
+        close();
+        setView?.('settings', { section: 'files-repos' });
+      },
+    },
+    {
       key: 'system-settings',
       icon: '⚙️',
       label: 'System Settings',
