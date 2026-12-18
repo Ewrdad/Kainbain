@@ -29,6 +29,21 @@ test('marks the active tab with aria-current', () => {
   expect(screen.getByText('Orchestrator').closest('button')).not.toHaveAttribute('aria-current');
 });
 
+test('tab buttons are named and their labels show from lg (not icon-only below xl)', () => {
+  // "Cant see settings in the Ui": below xl the Settings tab rendered as a
+  // bare gear icon — the word Settings appeared nowhere in the header, and
+  // display:none also stripped the button's accessible name. Labels must
+  // appear from lg, and every button carries an aria-label at all widths.
+  renderWithKainBain(<TabNavigator />, { view: 'orchestrator' });
+  for (const tab of TABS) {
+    const button = screen.getByRole('button', { name: tab.label });
+    expect(button).toHaveAttribute('aria-label', tab.label);
+    const label = screen.getByText(tab.label);
+    expect(label.className).toContain('lg:inline');
+    expect(label.className).not.toContain('xl:inline');
+  }
+});
+
 test('clicking a tab calls setView with its id', () => {
   const setView = vi.fn();
   renderWithKainBain(<TabNavigator />, { view: 'orchestrator', setView });

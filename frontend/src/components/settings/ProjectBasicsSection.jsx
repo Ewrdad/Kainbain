@@ -96,28 +96,12 @@ export function ProjectBasicsSection({
       <h3 className="text-sm font-bold uppercase tracking-wide text-text-high flex items-center gap-2">
         <span className="text-primary">📋</span> Project Details
       </h3>
-      <div className="flex flex-col gap-2">
-        <label
-          htmlFor="project-name-input"
-          className="text-xs font-bold uppercase text-text-muted tracking-wider"
-        >
-          Project Name
-        </label>
-        <input
-          id="project-name-input"
-          type="text"
-          value={projectName}
-          onChange={(e) => setProjectName(e.target.value)}
-          className="p-2.5 bg-surface-container border border-border-standard rounded-sm text-sm outline-none focus:border-primary transition-colors font-medium text-on-surface"
-          placeholder="Project name..."
-        />
-      </div>
-
-      {/* Separate docs repo: always visible and editable on the landing tab
-          (not just a summary + jump). Reviewers who open Settings stopped at
-          the summary and never saw an input, so the URL + local path are
-          rendered here directly — same shared draft as Files & Repos. The
-          full block lives at the TOP of Files & Repos as well. */}
+      {/* Separate docs repo FIRST on the landing tab (before Project Name):
+          always visible and editable, not just a summary + jump. At short
+          viewport heights the block used to start below the fold after the
+          name field, so reviewers opening Settings never saw it exists
+          ("Cant see settings in the Ui"). Same shared draft as Files & Repos;
+          the full block also lives at the TOP of Files & Repos. */}
       <div className="border border-border-standard rounded-sm bg-surface-deep p-4 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs font-bold uppercase tracking-wide text-text-high flex items-center gap-2">
@@ -196,6 +180,23 @@ export function ProjectBasicsSection({
             Absolute path where the docs repo is checked out on this machine.
           </p>
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label
+          htmlFor="project-name-input"
+          className="text-xs font-bold uppercase text-text-muted tracking-wider"
+        >
+          Project Name
+        </label>
+        <input
+          id="project-name-input"
+          type="text"
+          value={projectName}
+          onChange={(e) => setProjectName(e.target.value)}
+          className="p-2.5 bg-surface-container border border-border-standard rounded-sm text-sm outline-none focus:border-primary transition-colors font-medium text-on-surface"
+          placeholder="Project name..."
+        />
       </div>
 
       {/* Agent harness + default model (one wired control: the harness

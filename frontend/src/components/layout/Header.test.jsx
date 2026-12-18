@@ -158,6 +158,16 @@ test('keyboard shortcuts button opens the shortcuts modal', () => {
   expect(setIsShortcutsModalOpen).toHaveBeenCalledWith(true);
 });
 
+test('system menu trigger shows visible "Menu" text, not an icon alone', () => {
+  // "Cant see settings in the Ui": at narrow widths every header control was
+  // icon-only, so there was no visible word pointing at the menu that holds
+  // Project Settings / System Settings. The trigger keeps its aria-label
+  // and gains a visible text label at all widths.
+  renderWithKainBain(<Header />, { projects, activeProjectId: 'proj-1' });
+  const trigger = screen.getByLabelText('System Menu');
+  expect(trigger).toHaveTextContent('Menu');
+});
+
 test('system menu lists Docs first with the platform description', () => {
   renderWithKainBain(<Header />, {
     projects,

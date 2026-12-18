@@ -69,6 +69,7 @@ export function TabNavigator() {
           >
             <button
               type="button"
+              aria-label={tab.label}
               onClick={() => setView?.(tab.id)}
               className={`px-1.5 lg:px-3 py-1.5 min-h-[44px] min-w-[44px] justify-center text-xs font-bold uppercase tracking-wider rounded-sm transition-all flex items-center gap-1 lg:gap-1.5 cursor-pointer select-none whitespace-nowrap ${
                 isActive
@@ -80,9 +81,13 @@ export function TabNavigator() {
               <span aria-hidden="true" className="text-xs">
                 {tab.icon}
               </span>
-              {/* Labels wait for xl: the labeled strip needs ~1061px, so the
-                  icon-only strip holds everything below 1280 (task 66ad153f). */}
-              <span className="hidden xl:inline">{tab.label}</span>
+              {/* Labels show from lg: below xl the Settings tab was a bare
+                  gear icon and the word "Settings" appeared nowhere in the
+                  header ("Cant see settings in the Ui"). The labeled strip
+                  (~880px with brand/project/pill) fits lg=1024; below that
+                  the strip stays icon-only and the aria-label above names
+                  each button. */}
+              <span className="hidden lg:inline">{tab.label}</span>
             </button>
           </InfoTooltip>
         );

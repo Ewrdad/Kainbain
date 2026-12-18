@@ -233,9 +233,13 @@ function SystemMenu() {
           aria-haspopup="menu"
           aria-expanded={isOpen}
           aria-label="System Menu"
-          className="p-2 min-h-[44px] min-w-[44px] rounded-sm bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center cursor-pointer"
+          className="p-2 min-h-[44px] min-w-[44px] rounded-sm bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Icon name="menu" />
+          {/* Visible word, not icon-only: at narrow widths this menu (which
+              holds Project Settings → stealth docs-repo fields) was a bare
+              hamburger glyph with no on-screen name. */}
+          <span className="text-xs font-bold uppercase tracking-wider">Menu</span>
         </button>
       </InfoTooltip>
 

@@ -71,6 +71,15 @@ describe('ProjectBasicsSection', () => {
     expect(setProjectName).toHaveBeenCalledWith('Project B');
   });
 
+  it('places the Separate Docs Repository block before Project Name (first viewport on the landing tab)', () => {
+    renderWithKainBain(<ProjectBasicsSection {...baseProps} />);
+    const docsBlock = screen.getByTestId('project-docs-repo-url-input');
+    const nameInput = screen.getByLabelText('Project Name');
+    // DOM order decides what sits in the first viewport: the docs-repo URL
+    // must not come after the Project Name field ("Cant see settings").
+    expect(docsBlock.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('renders the harness/model controls, accent picker, and hide toggle', () => {
     renderWithKainBain(<ProjectBasicsSection {...baseProps} />);
     expect(screen.getByText('AI Harness')).toBeInTheDocument();
