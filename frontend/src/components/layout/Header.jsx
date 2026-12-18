@@ -709,45 +709,10 @@ export function Header() {
             <TabNavigator />
           </div>
 
-          {/* Separate docs repo (stealth mode) status pill: persistent on
-              every view (except monitor/system-settings which hide the
-              header) so the setting is discoverable from the main board,
-              not just by opening a dialog or digging into Settings. Label
-              stays visible at every width (Row B scrolls on phones) so a
-              narrow window never sees icon-only mystery chrome — the
-              Cant see settings in the Ui complaint. Clicking deep-links to
-              Project Settings → Files & Repos where the fields live. */}
-          {activeProjectId && (
-            <InfoTooltip
-              title="Separate Docs Repository (stealth mode)"
-              description={
-                hasDocsRepo
-                  ? 'On — KainBain docs and state live in the separate docs repo. Click to open Project Settings → Files & Repos.'
-                  : 'Off — KainBain docs and state live in the main repo. Click to open Project Settings → Files & Repos and set the docs-repo URL to keep them in a private repo instead.'
-              }
-              behindTheScenes="One docs repo per project; the backend provisions a sibling checkout and syncs kb/<taskId> branches across both repos."
-              position="bottom"
-              className="shrink-0"
-            >
-              <button
-                type="button"
-                data-testid="header-docs-repo-pill"
-                data-state={hasDocsRepo ? 'on' : 'off'}
-                aria-label={`Separate Docs Repository: ${hasDocsRepo ? 'On' : 'Off'} — open Files and Repos`}
-                onClick={() => setView?.('settings', { section: 'files-repos' })}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-sm border text-xs font-mono cursor-pointer transition-colors shrink-0 ${
-                  hasDocsRepo
-                    ? 'bg-primary/15 border-primary/60 text-primary hover:bg-primary/25'
-                    : 'bg-surface-container hover:bg-surface-container-high border-border-standard text-text-muted hover:text-on-surface'
-                }`}
-              >
-                <span className="shrink-0" aria-hidden="true">
-                  📚
-                </span>
-                <span className="whitespace-nowrap">Docs Repo {hasDocsRepo ? 'On' : 'Off'}</span>
-              </button>
-            </InfoTooltip>
-          )}
+          {/* Separate docs repo (stealth mode) status pill lives in the
+              pinned right-controls cluster below, NOT in this scrollable
+              strip: at 900px it was clipped mid-word to "Docs" here, so
+              the always-visible affordance was not visible at all. */}
 
           {/* Git remote link button (#24, #32)
               Icon-only below 2xl (the label waits for 2xl: with an app link
@@ -794,7 +759,51 @@ export function Header() {
 
         {/* Right Header Controls — pinned: always fully visible, never
             shrunk. Sits on Row A beside brand + project on mobile. */}
-        <div className="order-2 sm:order-3 ml-auto sm:ml-0 flex items-center gap-1 sm:gap-2 shrink-0">
+        <div
+          data-testid="header-pinned-controls"
+          className="order-2 sm:order-3 ml-auto sm:ml-0 flex items-center gap-1 sm:gap-2 shrink-0"
+        >
+          {/* Separate docs repo (stealth mode) status pill: persistent on
+              every view (except monitor/system-settings which hide the
+              header) so the setting is discoverable from the main board,
+              not just by opening a dialog or digging into Settings. It
+              sits in this pinned cluster (shrink-0, always fully visible)
+              rather than the scrollable tab row, where at ~900px it was
+              clipped to a bare "Docs" — the Cant see settings in the Ui
+              complaint. Clicking deep-links to Project Settings →
+              Files & Repos where the fields live. */}
+          {activeProjectId && (
+            <InfoTooltip
+              title="Separate Docs Repository (stealth mode)"
+              description={
+                hasDocsRepo
+                  ? 'On — KainBain docs and state live in the separate docs repo. Click to open Project Settings → Files & Repos.'
+                  : 'Off — KainBain docs and state live in the main repo. Click to open Project Settings → Files & Repos and set the docs-repo URL to keep them in a private repo instead.'
+              }
+              behindTheScenes="One docs repo per project; the backend provisions a sibling checkout and syncs kb/<taskId> branches across both repos."
+              position="bottom-left"
+              className="shrink-0"
+            >
+              <button
+                type="button"
+                data-testid="header-docs-repo-pill"
+                data-state={hasDocsRepo ? 'on' : 'off'}
+                aria-label={`Separate Docs Repository: ${hasDocsRepo ? 'On' : 'Off'} — open Files and Repos`}
+                onClick={() => setView?.('settings', { section: 'files-repos' })}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-sm border text-xs font-mono cursor-pointer transition-colors shrink-0 ${
+                  hasDocsRepo
+                    ? 'bg-primary/15 border-primary/60 text-primary hover:bg-primary/25'
+                    : 'bg-surface-container hover:bg-surface-container-high border-border-standard text-text-muted hover:text-on-surface'
+                }`}
+              >
+                <span className="shrink-0" aria-hidden="true">
+                  📚
+                </span>
+                <span className="whitespace-nowrap">Docs Repo {hasDocsRepo ? 'On' : 'Off'}</span>
+              </button>
+            </InfoTooltip>
+          )}
+
           {/* The build-hash trigger now lives in the Now Playing bar's right
               rail (left of the queue chip) — single affordance, no header
               duplication. */}

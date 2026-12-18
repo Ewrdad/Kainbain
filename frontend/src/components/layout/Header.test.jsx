@@ -978,6 +978,24 @@ test('header shows the Docs Repo On pill when the project has a docs repo', () =
   expect(pill).toHaveTextContent(/Docs Repo On/);
 });
 
+// Stage 52: at 900px the pill sat inside the scrollable tab row and was
+// clipped mid-word to "Docs" in the live UI — so the one always-visible
+// docs-repo affordance was not actually fully visible. It must live in the
+// pinned right-controls cluster (shrink-0, never inside the scroll strip).
+test('header Docs pill is in the pinned controls, never clipped inside the scrollable tab row', () => {
+  renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: null },
+    ],
+    activeProjectId: 'proj-1',
+  });
+  const pill = screen.getByTestId('header-docs-repo-pill');
+  const tabRow = screen.getByTestId('header-tab-row');
+  const pinned = screen.getByTestId('header-pinned-controls');
+  expect(tabRow.contains(pill)).toBe(false);
+  expect(pinned.contains(pill)).toBe(true);
+});
+
 test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {
   renderWithKainBain(<Header />, { projects: [], activeProjectId: null });
   expect(screen.queryByTestId('header-docs-repo-pill')).not.toBeInTheDocument();
