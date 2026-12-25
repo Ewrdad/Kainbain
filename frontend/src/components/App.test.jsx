@@ -154,12 +154,14 @@ test('renders the KainBain orchestrator dashboard', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'KAINBAIN' })).toBeInTheDocument();
   // Tab navigation is present
   expect(screen.getByText('Orchestrator')).toBeInTheDocument();
-  expect(screen.getByText('Settings')).toBeInTheDocument();
+  // Two labelled Settings controls exist by design (tab + pinned button),
+  // so a singular text query is ambiguous.
+  expect(screen.getAllByText('Settings').length).toBeGreaterThan(0);
 });
 
 test('switches to the Settings tab and renders project configuration', async () => {
   render(<App />);
-  fireEvent.click(screen.getByText('Settings'));
+  fireEvent.click(screen.getAllByText('Settings')[0]);
   await waitFor(() => {
     expect(screen.getByText('Project Configuration')).toBeInTheDocument();
   });
@@ -216,6 +218,43 @@ test('hides the global KainBain header on the observability monitor view', async
     expect(screen.getByRole('heading', { level: 2, name: /Observability/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Exit monitor view' })).toBeInTheDocument();
   } finally {
+    window.location.hash = '';
+  }
+});
+
+test('stale-bundle watchdog still runs on the headerless observability view', async () => {
+  // The watchdog that auto-reloads a tab left open across a redeploy lived
+  // inside the global Header, which unmounts on headerless views — a tab
+  // parked on the monitor never re-read the shell and kept showing the old
+  // UI ("Cant see settings in the Ui"). It must run from the app root.
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    text: async () => '<script src="/assets/index-NEW222.js"></script>',
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  window.location.hash = '#/observability';
+  try {
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('observability-dashboard')).toBeInTheDocument();
+    });
+    // Ignore any mount-time fetches from other components: the watchdog's
+    // defining behaviour is re-checking when the tab regains visibility,
+    // which only happens if its listeners are still mounted on this
+    // headerless view.
+    fetchMock.mockClear();
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/',
+        expect.objectContaining({
+          cache: 'no-store',
+          headers: expect.objectContaining({ Accept: 'text/html' }),
+        }),
+      );
+    });
+  } finally {
+    vi.unstubAllGlobals();
     window.location.hash = '';
   }
 });

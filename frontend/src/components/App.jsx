@@ -5,6 +5,7 @@ import { KainBainProvider, KainBainRouteBridge, useKainBain } from '../context/K
 import { ChatTurnProvider } from './retrospective/ChatTurnProvider';
 import { AppRoutes } from '../routes';
 import { Header } from './layout/Header';
+import { VersionMismatchBanner } from './layout/VersionMismatchBanner';
 import { PromptReviewModal } from './PromptReviewModal';
 import { FeedbackDialog } from './FeedbackDialog';
 import { UiPreferencesModal } from './settings/UiPreferencesModal';
@@ -155,6 +156,11 @@ function App() {
         Skip to main content
       </a>
       {shouldShowGlobalHeader(view) && <Header />}
+      {/* Stale-bundle watchdog + version banner live at the app root, NOT in
+          Header: Header unmounts on headerless views (observability,
+          system-settings), which would stop the watchdog and strand a
+          long-lived tab on the old bundle ("Cant see settings in the Ui"). */}
+      <VersionMismatchBanner />
       <CircuitBreakerBanner />
       {/* WCAG 4.1.3: announce HashRouter view changes (no load event fires). */}
       <RouteAnnouncer view={view} taskKey={selectedTask?.id} />
