@@ -52,7 +52,7 @@ export function MonitorPopoutButton({ onOpenPopout = () => {}, onOpenCompact = (
       <button
         type="button"
         onClick={onOpenCompact}
-        className="flex sm:hidden px-2 py-1.5 min-h-[44px] min-w-[44px] rounded-sm bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-primary transition-colors items-center justify-center text-xs font-bold font-mono cursor-pointer"
+        className="flex sm:hidden shrink-0 px-2 py-1.5 min-h-[44px] min-w-[44px] rounded-sm bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant hover:text-primary transition-colors items-center justify-center text-xs font-bold font-mono cursor-pointer"
         aria-label="Open Compact Monitor Logs View"
         title="Open compact logs monitor"
       >

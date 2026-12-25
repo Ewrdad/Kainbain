@@ -1058,6 +1058,39 @@ test('header tab row wraps below sm so the Settings tab is fully visible at phon
   expect(screen.getByRole('button', { name: /^settings$/i })).toBeInTheDocument();
 });
 
+// Stage 66: at 320px the pinned cluster shared Row A with the brand +
+// project pill, so the Docs Repo pill was squeezed to a 64px box whose
+// "Docs Repo" words were clipped away live (only "📚 Off" painted) and
+// the Menu button shrank to its bare hamburger glyph — neither label
+// was actually visible even though both boxes sat inside the viewport
+// (the geometry-only probes of stages 52-65 measured boxes, not the
+// painted text). Below sm the cluster must wrap onto its own full-width
+// row instead of sharing Row A, and the SystemMenu root must not shrink.
+test('header pinned controls wrap below sm so Docs Repo and Menu labels stay fully visible at phone widths', () => {
+  renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: null },
+    ],
+    activeProjectId: 'proj-1',
+  });
+  const pinned = screen.getByTestId('header-pinned-controls');
+  expect(pinned.className).toContain('max-sm:basis-full');
+  expect(pinned.className).toContain('max-sm:justify-end');
+  // The System Menu root is a flex item of the pinned cluster: without
+  // shrink-0 it compresses to the 44px button minimum and its visible
+  // "Menu" word clips away at phone widths.
+  const menuButton = screen.getByRole('button', { name: /system menu/i });
+  const menuAncestors = [];
+  for (let el = menuButton.parentElement; el && menuAncestors.length < 4; el = el.parentElement) {
+    menuAncestors.push(el.className || '');
+  }
+  expect(menuAncestors.join(' ')).toContain('shrink-0');
+  // The pill label span must keep its full nowrap text unsqueezed.
+  const pillLabel = screen.getByTestId('header-docs-repo-pill').querySelector('span.whitespace-nowrap');
+  expect(pillLabel).not.toBeNull();
+  expect(pillLabel).toHaveTextContent(/Docs Repo Off/);
+});
+
 test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {
   renderWithKainBain(<Header />, { projects: [], activeProjectId: null });
   expect(screen.queryByTestId('header-docs-repo-pill')).not.toBeInTheDocument();

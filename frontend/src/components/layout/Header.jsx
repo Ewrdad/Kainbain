@@ -219,7 +219,7 @@ function SystemMenu() {
   });
 
   return (
-    <div className="relative" ref={menuRef}>
+    <div className="relative shrink-0" ref={menuRef}>
       <InfoTooltip
         title="System Menu"
         description="Guide, docs, compact monitor, accessibility statement, UI customization, system settings, and keyboard shortcuts in one place."
@@ -584,8 +584,9 @@ export function Header() {
        *   can never overlap: the flexible regions carry only width-bounded
        *   content (truncating pill) or scroll internally (Row B), while the
        *   pinned controls stay shrink-0. Below lg the bar stacks into Row A
-       *   (brand + project + pinned controls) and Row B (tab strip + app
-       *   link, horizontally scrollable); at lg and above it is the original
+       *   (brand + project + pinned controls; below sm the pinned cluster
+       *   wraps to its own full-width row so its labels fit — stage 66)
+       *   and Row B (tab strip + app link, horizontally scrollable); at lg and above it is the original
        *   single 64px row. Label reveals wait for xl so the 640-1279px band
        *   fits (the expanded row needs ~1061px, which even lg cannot hold).
        *   The stacking breakpoint is lg, not sm: in the sm..lg single-row
@@ -770,10 +771,17 @@ export function Header() {
         </div>
 
         {/* Right Header Controls — pinned: always fully visible, never
-            shrunk. Sits on Row A beside brand + project on mobile. */}
+            shrunk. Sits on Row A beside brand + project from sm up; below
+            sm it wraps onto its own full-width row (stage 66): sharing
+            Row A at 320px squeezed the Docs Repo pill to a 64px box whose
+            "Docs Repo" words clipped away live (only "📚 Off" painted,
+            headline screenshot) and shrank Menu to the bare hamburger —
+            boxes inside the viewport, labels invisible, which is exactly
+            the recurring "Cant see settings in the Ui" report. From sm
+            the row fits (brand + truncating project pill + cluster). */}
         <div
           data-testid="header-pinned-controls"
-          className="order-2 lg:order-3 ml-auto lg:ml-0 flex items-center gap-1 sm:gap-2 shrink-0"
+          className="order-2 lg:order-3 ml-auto lg:ml-0 flex items-center gap-1 sm:gap-2 shrink-0 max-sm:basis-full max-sm:justify-end"
         >
           {/* Separate docs repo (stealth mode) status pill: persistent on
               every view (except monitor/system-settings which hide the
