@@ -16,9 +16,8 @@ cover/clip over the section tabs at narrow widths) existed only on
 `kb-recovery/7f6220c3-.../2026-12-25T13-33-46-490Z` (`f2b96aa9`) —
 parked during a worktree eviction and never landed on this branch, and
 the live frontend (`1.0.0-stage84`, bundle `index-C306Wtzo.js`) never
-contained it. Reproduction against the live site before the redeploy
-(`stage82-proof/probe82-before.txt`, screenshots in
-`stage82-proof/`): at 240px the Search input sat at x=168 w=176
+contained it. Reproduction against the live site before the redeploy (screenshots overwritten by the
+after-probe in `stage82-proof/`): at 240px the Search input sat at x=168 w=176
 (right edge 344 > 240px viewport, visibly clipped as "Search setti…"
 in `settings-240.png` before), and at 320px it likewise overflowed
 (right edge 344 > 320).
