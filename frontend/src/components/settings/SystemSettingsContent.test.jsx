@@ -646,4 +646,17 @@ describe('SystemSettingsContent', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     expect(screen.getByTestId('system-settings-docs-repo-pointer')).toBeInTheDocument();
   });
+
+  it('header carries a labelled Project Settings shortcut (global header is hidden here)', async () => {
+    renderContent();
+    expect(await screen.findByTestId('runner-detail-r1')).toBeInTheDocument();
+
+    // This screen hides the global header, so its own header must carry a
+    // labelled route to Project Settings (Files & Repos / docs-repo fields)
+    // — "Cant see settings in the Ui" recurred on this view at every width.
+    const shortcut = screen.getByTestId('system-settings-project-settings-button');
+    expect(shortcut).toBeInTheDocument();
+    expect(shortcut).toHaveTextContent(/project settings/i);
+    expect(shortcut).toHaveAttribute('href', '#/settings/files-repos');
+  });
 });

@@ -151,16 +151,36 @@ export function SystemSettingsContent({
             </HeadingTag>
           </div>
         </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 min-h-[44px] min-w-[44px] hover:bg-surface-container-high rounded text-text-muted hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer shrink-0"
-            aria-label="Close system settings"
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Labelled Project Settings shortcut in the header chrome: this
+              screen hides the global header (shouldShowGlobalHeader), so a
+              user hunting for per-project settings — e.g. the separate
+              docs repo under Files & Repos — found no labelled Settings
+              affordance here at any viewport ("Cant see settings in the
+              Ui"), only the mid-page banner below. The hash link mirrors
+              that banner and the ErrorBoundary fallback; it also works in
+              the popout window, where there is no board header at all. */}
+          <a
+            href="#/settings/files-repos"
+            data-testid="system-settings-project-settings-button"
+            aria-label="Open Project Settings"
+            title="Project Settings — Files & Repos (separate docs repo)"
+            className="px-2.5 py-1.5 min-h-[44px] inline-flex items-center gap-1.5 bg-surface hover:bg-surface-container-high border border-border-standard rounded text-xs font-bold uppercase tracking-wider text-on-surface hover:text-primary transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Icon name="close" />
-          </button>
-        )}
+            <span aria-hidden="true">⚙️</span>
+            <span>Project Settings</span>
+          </a>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 min-h-[44px] min-w-[44px] hover:bg-surface-container-high rounded text-text-muted hover:text-on-surface transition-colors flex items-center justify-center cursor-pointer shrink-0"
+              aria-label="Close system settings"
+            >
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
       </header>
 
       {/* shrink-0 invariant: bar never shrinks, the details pane scrolls */}
