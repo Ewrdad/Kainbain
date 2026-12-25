@@ -1,0 +1,43 @@
+PASS route #/ @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126}]
+PASS route #/settings @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126},{"label":"📂 PROJECT SETTINGS","vis":true,"hittable":true,"left":24,"right":200}]
+PASS route #/system-settings @320 SETTINGS reachable [{"label":"Open Project Settings","vis":true,"hittable":true,"left":140,"right":304}]
+PASS route #/observability @320 SETTINGS reachable [{"label":"Open Settings","vis":true,"hittable":true,"left":76,"right":170}]
+PASS route #/docs @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126}]
+PASS route #/accessibility @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126}]
+PASS route #/explorer @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126},{"label":"Separate Docs Repository: Off — open Files and Rep","vis":true,"hittable":true,"left":16,"right":132}]
+PASS route #/retrospective @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126}]
+PASS route #/monitor @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126}]
+PASS route #/ @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115}]
+PASS route #/settings @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115},{"label":"📂 PROJECT SETTINGS","vis":true,"hittable":true,"left":24,"right":200}]
+PASS route #/system-settings @390 SETTINGS reachable [{"label":"Open Project Settings","vis":true,"hittable":true,"left":210,"right":374}]
+PASS route #/observability @390 SETTINGS reachable [{"label":"Open Settings","vis":true,"hittable":true,"left":76,"right":170}]
+PASS route #/docs @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115}]
+PASS route #/accessibility @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115}]
+PASS route #/explorer @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115},{"label":"Separate Docs Repository: Off — open Files and Rep","vis":true,"hittable":true,"left":220,"right":336}]
+PASS route #/retrospective @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115}]
+PASS route #/monitor @390 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115}]
+PASS route #/ @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134}]
+PASS route #/settings @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134},{"label":"📂 PROJECT SETTINGS","vis":true,"hittable":true,"left":24,"right":200}]
+PASS route #/system-settings @1440 SETTINGS reachable [{"label":"Open Project Settings","vis":true,"hittable":true,"left":1252,"right":1416}]
+PASS route #/observability @1440 SETTINGS reachable [{"label":"Open Settings","vis":true,"hittable":true,"left":80,"right":174}]
+PASS route #/docs @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134}]
+PASS route #/accessibility @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134}]
+PASS route #/explorer @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134},{"label":"Separate Docs Repository: Off — open Files and Rep","vis":true,"hittable":true,"left":1078,"right":1194}]
+PASS route #/retrospective @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134}]
+PASS route #/monitor @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134}]
+PASS click SETTINGS @320 lands on settings https://kainbain.home/#/settings
+PASS settings @320 Separate Docs Repository visible by default 
+PASS settings @320 docs URL field visible by default 
+PASS click SETTINGS @390 lands on settings https://kainbain.home/#/settings
+PASS settings @390 Separate Docs Repository visible by default 
+PASS settings @390 docs URL field visible by default 
+PASS click SETTINGS @1440 lands on settings https://kainbain.home/#/settings
+PASS settings @1440 Separate Docs Repository visible by default 
+PASS settings @1440 docs URL field visible by default 
+PASS route #/login @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true},{"label":"Open Settings","vis":true,"hittable":true}] url=https://kainbain.home/#/login
+PASS route #/no-such-route-xyz @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true},{"label":"Open Settings","vis":true,"hittable":true}] url=https://kainbain.home/#/no-such-route-xyz
+PASS route #/tasks/unknown-id @320 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true},{"label":"Open Settings","vis":true,"hittable":true}] url=https://kainbain.home/#/tasks/unknown-id
+PASS route #/login @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true},{"label":"Open Settings","vis":true,"hittable":true}] url=https://kainbain.home/#/login
+PASS route #/no-such-route-xyz @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true},{"label":"Open Settings","vis":true,"hittable":true}] url=https://kainbain.home/#/no-such-route-xyz
+PASS route #/tasks/unknown-id @1440 SETTINGS reachable [{"label":"Settings","vis":true,"hittable":true},{"label":"Open Settings","vis":true,"hittable":true}] url=https://kainbain.home/#/tasks/unknown-id
+NOTE real-task-id discovery unavailable in unauthenticated first-visit context (no /api/ calls on landing); covered by #/tasks/unknown-id route probe (PASS) + App.jsx global-header logic (header shown for every view except observability/system-settings, which render their own labelled Open Settings)
