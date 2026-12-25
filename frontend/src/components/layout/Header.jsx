@@ -309,6 +309,7 @@ export function Header() {
     toggleHideProject,
     showArchived,
     setShowArchived,
+    view,
     setView,
     updateProjectInState,
   } = useKainBain();
@@ -781,8 +782,39 @@ export function Header() {
             the row fits (brand + truncating project pill + cluster). */}
         <div
           data-testid="header-pinned-controls"
-          className="order-2 lg:order-3 ml-auto lg:ml-0 flex items-center gap-1 sm:gap-2 shrink-0 max-sm:basis-full max-sm:justify-end"
+          className="order-2 lg:order-3 ml-auto lg:ml-0 flex flex-wrap items-center gap-1 sm:gap-2 shrink-0 max-sm:basis-full max-sm:justify-end"
         >
+          {/* Labelled Settings shortcut in the pinned cluster (stage 68):
+              the tab row folds away entirely on phones while the board
+              toolbar is collapsed (max-md:max-h-0), so the tab-strip
+              Settings control vanished after scrolling — "Cant see
+              settings in the Ui" again. This cluster never folds or
+              scrolls, so the word "Settings" is always on screen. */}
+          <InfoTooltip
+            title="Settings Workspace"
+            description="Project configuration — including the separate docs repo (stealth mode) under Files & Repos."
+            shortcut="3"
+            position="bottom-left"
+            className="shrink-0"
+          >
+            <button
+              type="button"
+              data-testid="header-settings-button"
+              aria-label="Open Settings"
+              aria-current={view === 'settings' ? 'page' : undefined}
+              onClick={() => setView?.('settings')}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-sm border text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors shrink-0 ${
+                view === 'settings'
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface-container hover:bg-surface-container-high border-border-standard text-text-muted hover:text-on-surface'
+              }`}
+            >
+              <span className="shrink-0" aria-hidden="true">
+                ⚙️
+              </span>
+              <span className="whitespace-nowrap">Settings</span>
+            </button>
+          </InfoTooltip>
           {/* Separate docs repo (stealth mode) status pill: persistent on
               every view (except monitor/system-settings which hide the
               header) so the setting is discoverable from the main board,

@@ -131,7 +131,10 @@ test('renders embedded tab navigator inside the header band (#20)', () => {
     view: 'orchestrator',
   });
   expect(screen.getByRole('button', { name: /Orchestrator/i })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Settings/i })).toBeInTheDocument();
+  // Exact: the pinned cluster also carries an "Open Settings" button
+  // (stage 68), so a substring query is ambiguous — the tab is /^settings$/i.
+  expect(screen.getByRole('button', { name: /^settings$/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^open settings$/i })).toBeInTheDocument();
 });
 
 test('customize button opens the customization modal', () => {
@@ -1089,6 +1092,32 @@ test('header pinned controls wrap below sm so Docs Repo and Menu labels stay ful
   const pillLabel = screen.getByTestId('header-docs-repo-pill').querySelector('span.whitespace-nowrap');
   expect(pillLabel).not.toBeNull();
   expect(pillLabel).toHaveTextContent(/Docs Repo Off/);
+});
+
+// Stage 68: on phones the whole tab row folds away (max-md:max-h-0) while
+// the board toolbar is collapsed after scrolling — so the only labelled
+// "Settings" control disappeared entirely until scroll-up ("Cant see
+// settings in the Ui", still reported after stages 52-67 fixed clipping).
+// A labelled Settings button must therefore also live in the pinned
+// controls cluster, which is never folded, scrolled, or clipped.
+test('header pinned controls carry a labelled Settings button outside the fold-away tab row', () => {
+  const setView = vi.fn();
+  renderWithKainBain(<Header />, {
+    projects: [
+      { id: 'proj-1', name: 'Project Alpha', slug: 'project-alpha', docsRepo: null },
+    ],
+    activeProjectId: 'proj-1',
+    setView,
+  });
+  const button = screen.getByTestId('header-settings-button');
+  const pinned = screen.getByTestId('header-pinned-controls');
+  const tabRow = screen.getByTestId('header-tab-row');
+  expect(pinned.contains(button)).toBe(true);
+  expect(tabRow.contains(button)).toBe(false);
+  expect(button).toHaveTextContent(/Settings/);
+  expect(button.querySelector('span.whitespace-nowrap')).toHaveTextContent(/Settings/);
+  fireEvent.click(button);
+  expect(setView).toHaveBeenCalledWith('settings');
 });
 
 test('header hides the Docs pill when no project is active (first-run has the onboarding hint)', () => {
