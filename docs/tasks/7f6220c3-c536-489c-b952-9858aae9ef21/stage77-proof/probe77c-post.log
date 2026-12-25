@@ -1,0 +1,7 @@
+observability 1440 [{"label":"Open Settings","testid":"observability-settings-button","vis":true,"rect":[80,6,94,44]}]
+observability 390 [{"label":"Open Settings","testid":"mobile-monitor-settings-button","vis":true,"rect":[76,6,94,44]}]
+system-settings 1440 [{"label":"Open Project Settings","testid":"system-settings-project-settings-button","vis":true,"rect":[1252,16,164,44]}]
+system-settings 390 [{"label":"Open Project Settings","testid":"system-settings-project-settings-button","vis":true,"rect":[210,14,164,44]}]
+review 390 [{"label":"Settings","testid":null,"vis":true,"rect":[255,104,91,44]},{"label":"Open Settings","testid":"header-settings-button","vis":true,"rect":[11,56,103,44]}]
+survey 390 [{"label":"Settings","testid":null,"vis":true,"rect":[255,104,91,44]},{"label":"Open Settings","testid":"header-settings-button","vis":true,"rect":[11,56,103,44]}]
+DONE
