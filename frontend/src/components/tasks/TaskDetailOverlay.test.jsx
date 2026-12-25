@@ -1526,3 +1526,21 @@ test('intervention 422 re-opens the dialog with server-named files', async () =>
     expect(screen.getByTestId('feedback-validation-dialog')).toHaveTextContent('assets/race.png');
   });
 });
+
+test('inspector header carries a labelled Settings button that closes into Project Settings → Files & Repos', () => {
+  // The inspector is fixed inset-0 on phones, covering the global header
+  // (and its pinned Settings button) entirely — "Cant see settings in the
+  // Ui" from the phone task view. The inspector header must therefore
+  // carry its own labelled Settings affordance.
+  const setView = vi.fn();
+  const onClose = vi.fn();
+  renderWithKainBain(<TaskDetailOverlay task={task} onClose={onClose} />, {
+    stages,
+    setView,
+  });
+  const button = screen.getByTestId('task-inspector-settings-button');
+  expect(button).toHaveTextContent(/Settings/i);
+  fireEvent.click(button);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(setView).toHaveBeenCalledWith('settings', { section: 'files-repos' });
+});

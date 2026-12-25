@@ -914,6 +914,34 @@ export function TaskDetailOverlay({ task, onClose, footerReserved = true }) {
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
+            {/* Labelled Settings shortcut: on phones this inspector is
+                fixed inset-0 and covers the global header (and its pinned
+                Settings button) entirely, so no Settings affordance was
+                visible at all from the phone task view ("Cant see settings
+                in the Ui"). Deep-links to Files & Repos, where the
+                separate-docs-repo fields live. */}
+            <InfoTooltip
+              title="Project Settings"
+              description="Project configuration — including the separate docs repo (stealth mode) under Files & Repos."
+              position="left"
+            >
+              <button
+                type="button"
+                data-testid="task-inspector-settings-button"
+                aria-label="Open Project Settings"
+                onClick={() => {
+                  onClose?.();
+                  setView?.('settings', { section: 'files-repos' });
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-sm border border-border-standard bg-surface-container hover:bg-surface-container-high text-text-muted hover:text-on-surface text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <span className="shrink-0" aria-hidden="true">
+                  ⚙️
+                </span>
+                <span>Settings</span>
+              </button>
+            </InfoTooltip>
+
             <InfoTooltip
               title="Open in Full Page"
               description="Open this task in its own dedicated, focused page view."
