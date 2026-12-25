@@ -254,6 +254,25 @@ test('Back exits the monitor', async () => {
   expect(onExit).toHaveBeenCalledTimes(1);
 });
 
+// Stage 70: the monitor hides the global header, so without an in-monitor
+// Settings button Project Settings (incl. the separate docs repo fields)
+// is unreachable from here — "Cant see settings in the Ui", still reported.
+test('labelled Settings button opens settings when onOpenSettings is wired', async () => {
+  const onOpenSettings = vi.fn();
+  await renderView(<MobileMonitorView {...baseProps} onOpenSettings={onOpenSettings} />);
+
+  const btn = screen.getByTestId('mobile-monitor-settings-button');
+  expect(btn).toHaveTextContent(/Settings/i);
+  fireEvent.click(btn);
+  expect(onOpenSettings).toHaveBeenCalledTimes(1);
+});
+
+test('no Settings button when onOpenSettings is omitted', async () => {
+  await renderView(<MobileMonitorView {...baseProps} />);
+
+  expect(screen.queryByTestId('mobile-monitor-settings-button')).not.toBeInTheDocument();
+});
+
 test('header falls back to the goal first line when the task has no title', async () => {
   await renderView(
     <MobileMonitorView

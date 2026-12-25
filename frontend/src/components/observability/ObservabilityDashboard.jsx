@@ -761,6 +761,7 @@ export function ObservabilityDashboard() {
           processLogs={processLogs}
           onClearLogs={clearLogs}
           onExit={exitToOrchestrator}
+          onOpenSettings={() => setView('settings', { section: 'files-repos' })}
         />
       </div>
     );
@@ -787,6 +788,18 @@ export function ObservabilityDashboard() {
               className="px-2 py-0.5 min-h-[44px] rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-emerald-500 text-xs font-mono font-bold transition-colors cursor-pointer shrink-0"
             >
               ← Back
+            </button>
+          )}
+          {!shouldShowGlobalHeader(view) && (
+            <button
+              type="button"
+              data-testid="observability-settings-button"
+              onClick={() => setView('settings', { section: 'files-repos' })}
+              aria-label="Open Settings"
+              title="Project Settings — Files & Repos (separate docs repo)"
+              className="px-2 py-0.5 min-h-[44px] rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-emerald-500 text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer shrink-0"
+            >
+              ⚙ Settings
             </button>
           )}
           <div className="flex items-center gap-1.5 shrink-0">

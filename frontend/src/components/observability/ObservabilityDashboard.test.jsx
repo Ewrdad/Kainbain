@@ -409,6 +409,20 @@ test('shows a Back exit control when the global header is hidden', async () => {
   expect(setView).toHaveBeenCalledWith('orchestrator');
 });
 
+// Stage 70: the monitor hides the global header (pinned Settings button
+// included), so the monitor's own header must carry a labelled Settings
+// route to Project Settings → Files & Repos (separate docs repo fields).
+test('shows a labelled Settings button deep-linking to Files & Repos when the global header is hidden', async () => {
+  const setView = vi.fn();
+  renderWithKainBain(<ObservabilityDashboard />, { view: 'observability', setView });
+
+  const btn = screen.getByTestId('observability-settings-button');
+  expect(btn).toHaveTextContent(/Settings/i);
+
+  fireEvent.click(btn);
+  expect(setView).toHaveBeenCalledWith('settings', { section: 'files-repos' });
+});
+
 test('hides the Back exit control when the global header is shown', async () => {
   renderWithKainBain(<ObservabilityDashboard />, { view: 'orchestrator', setView: vi.fn() });
 

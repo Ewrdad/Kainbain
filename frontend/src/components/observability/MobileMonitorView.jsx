@@ -40,6 +40,7 @@ export { formatMobileMonitorTitle, resolveMobileModelLine };
  * @param {Function} [props.onClearLogs] - Clears the console.
  * @param {Function} [props.onExit] - Leaves the monitor (Back button).
  * @param {Function} [props.onOpenTask] - Jumps to a Runner's job in its own pipeline; omitted hides the affordance.
+ * @param {Function} [props.onOpenSettings] - Opens Project Settings; omitted hides the header Settings button (the monitor hides the global header, so this is the only in-monitor route to Settings).
  * @param {Array<Object>} [props.runnerAssignmentsOverride] - Injected live fleet assignments (tests); skips polling while set.
  * @param {Map|Array|number} [props.runnerRegistryOverride] - Injected Runner registry (tests): a Map, a runner list, or a positive whole count; skips polling while set. A count carries no runner records, so the rows render the fleet-idle state while the header reads it as fleet presence.
  * @example <MobileMonitorView engineState={engineState} activeTask={activeTask} processLogs={logs} onExit={...} />
@@ -60,6 +61,7 @@ export function MobileMonitorView({
   onClearLogs,
   onExit = () => {},
   onOpenTask,
+  onOpenSettings,
   runnerAssignmentsOverride,
   runnerRegistryOverride,
 }) {
@@ -115,6 +117,18 @@ export function MobileMonitorView({
           >
             ← Back
           </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              data-testid="mobile-monitor-settings-button"
+              onClick={onOpenSettings}
+              aria-label="Open Settings"
+              title="Project Settings — Files & Repos (separate docs repo)"
+              className="px-2 py-0.5 min-h-[44px] rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 hover:border-emerald-500 text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer shrink-0"
+            >
+              ⚙ Settings
+            </button>
+          )}
           <span className="text-base shrink-0" aria-hidden="true">
             📡
           </span>
