@@ -1,7 +1,14 @@
 import { expect, test, vi, beforeEach } from 'vitest';
 import { screen, waitFor, render } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { VersionMismatchBanner, isBuildMismatch, isApiMismatch, satisfiesRange } from './VersionMismatchBanner';
+import {
+  VersionMismatchBanner,
+  isBuildMismatch,
+  isApiMismatch,
+  satisfiesRange,
+  extractServedBundleName,
+  staleBundleReloadTarget,
+} from './VersionMismatchBanner';
 
 // Mock the API so no real request is made.
 vi.mock('../../services/api', () => ({
@@ -67,6 +74,54 @@ describe('VersionMismatchBanner', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  // Stale-bundle auto-reload: a tab left open across a redeploy keeps
+  // running the old bundle indefinitely (the shell is no-store, but a
+  // never-reloaded SPA never re-reads it) — reviewers then report the
+  // newest settings as missing ("Cant see settings in the Ui", repeated
+  // across stages while fresh-profile probes showed them visible).
+  test('extractServedBundleName pulls the hashed entry asset from the shell', () => {
+    const html = '<script type="module" crossorigin src="/assets/index-kWbIEHYS.js"></script>';
+    expect(extractServedBundleName(html)).toBe('index-kWbIEHYS.js');
+    expect(extractServedBundleName('<html>no assets</html>')).toBeNull();
+    expect(extractServedBundleName('')).toBeNull();
+    expect(extractServedBundleName(null)).toBeNull();
+  });
+
+  test('staleBundleReloadTarget reloads only on a proven, not-yet-tried mismatch', () => {
+    // Served shell points at a newer bundle than the running page: reload.
+    expect(
+      staleBundleReloadTarget({
+        currentName: 'index-OLD111.js',
+        servedName: 'index-NEW222.js',
+        alreadyReloadedFor: null,
+      }),
+    ).toBe('index-NEW222.js');
+    // Same bundle: no reload.
+    expect(
+      staleBundleReloadTarget({
+        currentName: 'index-SAME.js',
+        servedName: 'index-SAME.js',
+        alreadyReloadedFor: null,
+      }),
+    ).toBeNull();
+    // Already reloaded once for this target (reload landed on an equally
+    // old cached shell): never loop.
+    expect(
+      staleBundleReloadTarget({
+        currentName: 'index-OLD111.js',
+        servedName: 'index-NEW222.js',
+        alreadyReloadedFor: 'index-NEW222.js',
+      }),
+    ).toBeNull();
+    // Dev / unproven states never reload.
+    expect(
+      staleBundleReloadTarget({ currentName: null, servedName: 'index-NEW222.js', alreadyReloadedFor: null }),
+    ).toBeNull();
+    expect(
+      staleBundleReloadTarget({ currentName: 'index-OLD111.js', servedName: null, alreadyReloadedFor: null }),
+    ).toBeNull();
   });
 
   test('renders nothing when the status fetch fails', async () => {

@@ -95,6 +95,95 @@ export const isBuildMismatch = (frontendRef, backendRef) => {
 };
 
 /***
+ * MARK: extractServedBundleName
+ * @description Basename of the hashed entry asset (`/assets/index-<hash>.js`)
+ *   the served app shell points at, or null when the HTML carries none
+ *   (dev shell, error page, non-string input). Vite content-hashes the
+ *   bundle name, so a changed name proves a redeploy happened.
+ * @example extractServedBundleName('<script src="/assets/index-abc123.js">') => 'index-abc123.js'
+ ***/
+export const extractServedBundleName = (html) => {
+  if (typeof html !== 'string' || html === '') return null;
+  const m = /\/assets\/(index-[A-Za-z0-9_-]+\.js)/.exec(html);
+  return m ? m[1] : null;
+};
+
+/***
+ * MARK: staleBundleReloadTarget
+ * @description Reload decision for a long-lived tab: returns the served
+ *   bundle name only when BOTH names are proven, they differ, and this
+ *   session has not already reloaded for that target (a reload that lands
+ *   on an equally old cached shell must never loop). Otherwise null.
+ * @example staleBundleReloadTarget({ currentName: 'index-a.js', servedName: 'index-b.js', alreadyReloadedFor: null }) => 'index-b.js'
+ ***/
+export const staleBundleReloadTarget = ({ currentName, servedName, alreadyReloadedFor } = {}) => {
+  if (!currentName || !servedName) return null;
+  if (currentName === servedName) return null;
+  if (alreadyReloadedFor === servedName) return null;
+  return servedName;
+};
+
+const STALE_BUNDLE_GUARD_KEY = 'kainbain:staleBundleReloadedFor';
+const STALE_BUNDLE_CHECK_MS = 60_000;
+// In-memory mirror of the session guard: when sessionStorage is unavailable
+// (private mode) this still stops a reload loop within the page lifetime.
+let lastStaleReloadTarget = null;
+
+function currentBundleName() {
+  const script = document.querySelector('script[src*="/assets/index-"]');
+  const src = script?.getAttribute?.('src') || '';
+  return extractServedBundleName(src) || extractServedBundleName(script?.src || '');
+}
+
+function readStaleBundleGuard() {
+  try {
+    return window.sessionStorage.getItem(STALE_BUNDLE_GUARD_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStaleBundleGuard(name) {
+  try {
+    window.sessionStorage.setItem(STALE_BUNDLE_GUARD_KEY, name);
+  } catch {
+    // Storage unavailable (private mode): the in-memory guard above still
+    // prevents a reload loop for this page lifetime.
+  }
+}
+
+/***
+ * MARK: checkForStaleBundle
+ * @description Fetches the app shell (served `Cache-Control: no-store`, so
+ *   it always names the currently deployed bundle) and reloads the page
+ *   once when that bundle differs from the one this tab is running. This
+ *   is the fix for a tab/PWA left open across redeploys: it never re-reads
+ *   the shell, so no-store alone cannot surface newer UI to it and the
+ *   newest settings keep reading as missing. Any failure (offline, dev
+ *   server, non-HTML response) is a silent no-op.
+ * @example checkForStaleBundle()
+ ***/
+async function checkForStaleBundle() {
+  if (typeof fetch !== 'function' || typeof document === 'undefined') return;
+  try {
+    const res = await fetch('/', { cache: 'no-store', headers: { Accept: 'text/html' } });
+    if (!res?.ok) return;
+    const html = await res.text();
+    const target = staleBundleReloadTarget({
+      currentName: currentBundleName(),
+      servedName: extractServedBundleName(html),
+      alreadyReloadedFor: readStaleBundleGuard() || lastStaleReloadTarget,
+    });
+    if (!target) return;
+    lastStaleReloadTarget = target;
+    writeStaleBundleGuard(target);
+    window.location.reload();
+  } catch {
+    // Unproven staleness never reloads the page.
+  }
+}
+
+/***
  * MARK: VersionMismatchBanner
  * @description Frontend<->backend API compatibility banner
  *   (AsymmetricUpdatesPlan WP-A4). Compares the baked-in
@@ -106,6 +195,23 @@ export const isBuildMismatch = (frontendRef, backendRef) => {
  ***/
 export function VersionMismatchBanner() {
   const [backendApiVersion, setBackendApiVersion] = useState(null);
+
+  // Stale-bundle watchdog: check on mount, whenever the tab regains
+  // focus/visibility (long-lived mobile tabs), and once a minute.
+  useEffect(() => {
+    checkForStaleBundle();
+    const timer = setInterval(checkForStaleBundle, STALE_BUNDLE_CHECK_MS);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkForStaleBundle();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
