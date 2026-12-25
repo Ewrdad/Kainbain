@@ -1,0 +1,5 @@
+sweep home 320..2560 step160 fails=[]
+dialog 390px "NEW PROJECT": clicked:+ NEW PROJECT field={"present":true,"head":"✨\nCreate New Project","inViewport":true,"rect":[54,358,282,42],"headingVisible":false}
+dialog 390px "ADD EXISTING PROJECT": clicked:+ ADD EXISTING PROJECT… field={"present":true,"head":"📂\nAdd Existing Project","inViewport":true,"rect":[54,357,282,42],"headingVisible":false}
+dialog 1440px "NEW PROJECT": clicked:+ NEW PROJECT field={"present":true,"head":"✨\nCreate New Project","inViewport":true,"rect":[538,367,364,42],"headingVisible":false}
+dialog 1440px "ADD EXISTING PROJECT": clicked:+ ADD EXISTING PROJECT… field={"present":true,"head":"📂\nAdd Existing Project","inViewport":true,"rect":[538,366,364,42],"headingVisible":false}
