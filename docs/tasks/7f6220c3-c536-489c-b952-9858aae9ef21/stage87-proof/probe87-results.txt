@@ -1,0 +1,8 @@
+w=390 clicked=pinned Open Settings button hash=#/settings docsRepoInput={"present":true,"heading":true,"headingInViewport":true,"inViewport":true,"rect":[41,751,349,789]} pageErrors=none
+w=1440 clicked=pinned Open Settings button hash=#/settings docsRepoInput={"present":true,"heading":true,"headingInViewport":true,"inViewport":true,"rect":[41,472,679,510]} pageErrors=none
+w=320 clicked=pinned Open Settings button hash=#/settings docsRepoInput={"present":true,"heading":true,"headingInViewport":true,"inViewport":false,"rect":[41,927,279,965]} pageErrors=none
+dialog w=390 NEW PROJECT: dropdown=true itemClicked=true field={"present":true,"heading":true,"headingInViewport":true,"inViewport":true,"rect":[54,358,336,400]}
+dialog w=390 ADD EXISTING PROJECT: dropdown=true itemClicked=true field={"present":true,"heading":true,"headingInViewport":true,"inViewport":true,"rect":[54,357,336,399]}
+dialog w=1440 NEW PROJECT: dropdown=true itemClicked=true field={"present":true,"heading":true,"headingInViewport":true,"inViewport":true,"rect":[538,367,902,409]}
+dialog w=1440 ADD EXISTING PROJECT: dropdown=true itemClicked=true field={"present":true,"heading":true,"headingInViewport":true,"inViewport":true,"rect":[538,366,902,408]}
+TOTAL fails=0
