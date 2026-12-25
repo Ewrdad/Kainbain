@@ -1,0 +1,34 @@
+PASS landing-320 SETTINGS visible in first viewport ⚙️
+SETTINGS @8,150 91x44 | ⚙️
+SETTINGS @79,56 103x44
+PASS landing-320 bundle index-BxPZCt8U.js
+PASS landing-320 no pageerrors 
+PASS settings-320 clicked+landed https://kainbain.home/#/settings
+PASS settings-320 Separate Docs Repository visible 
+PASS settings-320 docs URL field label visible 
+PASS landing-390 SETTINGS visible in first viewport ⚙️
+SETTINGS @255,104 91x44 | ⚙️
+SETTINGS @11,56 103x44 | ⚙️
+STAGE SETTINGS
+▲ EDIT @13,787 364x28
+PASS landing-390 bundle index-BxPZCt8U.js
+PASS landing-390 no pageerrors 
+PASS settings-390 clicked+landed https://kainbain.home/#/settings
+PASS settings-390 Separate Docs Repository visible 
+PASS settings-390 docs URL field label visible 
+PASS landing-1440 SETTINGS visible in first viewport ⚙️
+SETTINGS @699,10 105x44 | ⚙️
+SETTINGS @1030,10 103x44 | ⚙️
+STAGE SETTINGS
+▲ EDIT @25,775 278x28 | ⚙️
+STAGE SETTINGS
+▲ EDIT @317,775 278x28 | ⚙️
+STAGE SETTINGS
+▲ EDIT @609,775 278x28 | ⚙️
+STAGE SETTINGS
+▲ EDIT @901,775 278x28
+PASS landing-1440 bundle index-BxPZCt8U.js
+PASS landing-1440 no pageerrors 
+PASS settings-1440 clicked+landed https://kainbain.home/#/settings
+PASS settings-1440 Separate Docs Repository visible 
+PASS settings-1440 docs URL field label visible 
