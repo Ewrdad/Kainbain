@@ -1,9 +1,7 @@
 PASS landing-320 SETTINGS visible in first viewport ⚙️
-SETTINGS @8,198 91x44 | ⚙️
-SETTINGS @23,56 103x44 | ⚙️
-STAGE SETTINGS
-▲ EDIT @13,787 294x28
-PASS landing-320 bundle index-HtZaeIQk.js
+SETTINGS @8,150 91x44 | ⚙️
+SETTINGS @79,56 103x44
+PASS landing-320 bundle index-BxPZCt8U.js
 PASS landing-320 no pageerrors 
 PASS settings-320 clicked+landed https://kainbain.home/#/settings
 PASS settings-320 Separate Docs Repository visible 
@@ -13,7 +11,7 @@ SETTINGS @255,104 91x44 | ⚙️
 SETTINGS @11,56 103x44 | ⚙️
 STAGE SETTINGS
 ▲ EDIT @13,787 364x28
-PASS landing-390 bundle index-HtZaeIQk.js
+PASS landing-390 bundle index-BxPZCt8U.js
 PASS landing-390 no pageerrors 
 PASS settings-390 clicked+landed https://kainbain.home/#/settings
 PASS settings-390 Separate Docs Repository visible 
@@ -29,7 +27,7 @@ STAGE SETTINGS
 ▲ EDIT @609,775 278x28 | ⚙️
 STAGE SETTINGS
 ▲ EDIT @901,775 278x28
-PASS landing-1440 bundle index-HtZaeIQk.js
+PASS landing-1440 bundle index-BxPZCt8U.js
 PASS landing-1440 no pageerrors 
 PASS settings-1440 clicked+landed https://kainbain.home/#/settings
 PASS settings-1440 Separate Docs Repository visible 
