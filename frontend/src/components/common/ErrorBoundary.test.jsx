@@ -37,6 +37,21 @@ describe('ErrorBoundary', () => {
     consoleSpy.mockRestore();
   });
 
+  it('fallback offers a labelled route to Project Settings (docs-repo fields)', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ErrorBoundary name="Settings">
+        <ProblemChild shouldThrow={true} />
+      </ErrorBoundary>
+    );
+
+    const link = screen.getByRole('link', { name: /open project settings/i });
+    expect(link).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '#/settings/files-repos');
+
+    consoleSpy.mockRestore();
+  });
+
   it('calls onReset callback when Try to Recover is clicked', () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const onReset = vi.fn();

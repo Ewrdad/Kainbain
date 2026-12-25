@@ -63,7 +63,20 @@ export class ErrorBoundary extends React.Component {
             </div>
           )}
 
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {/* Settings route out of the fallback: on the headerless views
+                (observability, system-settings) this fallback is the only
+                chrome left, so it must still reach Project Settings and
+                its Files & Repos / separate-docs-repo fields. The hash
+                link navigates the HashRouter; handleReset clears the
+                latched error so the new route actually renders. */}
+            <a
+              href="#/settings/files-repos"
+              onClick={this.handleReset}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[44px] bg-surface-container border border-border-standard text-on-surface rounded-sm text-xs font-bold uppercase tracking-wider hover:bg-surface-container-high active:scale-95 transition-all cursor-pointer"
+            >
+              ⚙️ Open Project Settings
+            </a>
             <button
               type="button"
               onClick={this.handleReset}
