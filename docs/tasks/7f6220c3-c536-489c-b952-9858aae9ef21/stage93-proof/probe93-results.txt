@@ -1,0 +1,24 @@
+PASS live bundle served index-BxPZCt8U.js
+PASS first-visit @320 SETTINGS visible+hittable [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99,"testid":""},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126,"testid":"header-settings-button"}]
+PASS first-visit @320 bundle is live bundle /assets/index-BxPZCt8U.js
+PASS click @320 lands on #/settings https://kainbain.home/#/settings
+PASS settings @320 Separate Docs Repository visible by default 
+PASS settings @320 docs URL label visible 
+PASS returning-visit @320 SETTINGS visible+hittable after reload [{"label":"Settings","vis":true,"hittable":true,"left":8,"right":99,"testid":""},{"label":"Open Settings","vis":true,"hittable":true,"left":23,"right":126,"testid":"header-settings-button"}]
+PASS returning-visit @320 still on settings with docs-repo card 
+PASS first-visit @390 SETTINGS visible+hittable [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346,"testid":""},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115,"testid":"header-settings-button"}]
+PASS first-visit @390 bundle is live bundle /assets/index-BxPZCt8U.js
+PASS click @390 lands on #/settings https://kainbain.home/#/settings
+PASS settings @390 Separate Docs Repository visible by default 
+PASS settings @390 docs URL label visible 
+PASS returning-visit @390 SETTINGS visible+hittable after reload [{"label":"Settings","vis":true,"hittable":true,"left":255,"right":346,"testid":""},{"label":"Open Settings","vis":true,"hittable":true,"left":11,"right":115,"testid":"header-settings-button"}]
+PASS returning-visit @390 still on settings with docs-repo card 
+PASS first-visit @1440 SETTINGS visible+hittable [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805,"testid":""},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134,"testid":"header-settings-button"}]
+PASS first-visit @1440 bundle is live bundle /assets/index-BxPZCt8U.js
+PASS click @1440 lands on #/settings https://kainbain.home/#/settings
+PASS settings @1440 Separate Docs Repository visible by default 
+PASS settings @1440 docs URL label visible 
+PASS returning-visit @1440 SETTINGS visible+hittable after reload [{"label":"Settings","vis":true,"hittable":true,"left":699,"right":805,"testid":""},{"label":"Open Settings","vis":true,"hittable":true,"left":1030,"right":1134,"testid":"header-settings-button"}]
+PASS returning-visit @1440 still on settings with docs-repo card 
+PASS direct #/settings @320 shows Separate Docs Repository 
+PASS direct #/settings @1440 shows Separate Docs Repository 
