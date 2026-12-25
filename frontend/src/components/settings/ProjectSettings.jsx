@@ -282,9 +282,13 @@ export function ProjectSettings() {
       aria-label="Project settings"
       className="flex-1 p-6 space-y-6 overflow-y-auto custom-scrollbar text-on-surface bg-surface-deep"
     >
-      {/* Top section switcher (tabs left, settings search right) */}
-      <div className="flex gap-2 justify-between items-center border-b border-border-standard pb-4">
-        <div className="flex gap-2 flex-wrap" role="tablist" aria-label="Project settings sections">
+      {/* Top section switcher (tabs left, settings search right). flex-wrap
+          on the row: at narrow widths the fixed-width search must drop below
+          the tabs instead of painting over them (at 240px the unwrapped row
+          left the tab column hidden behind the search input, so no settings
+          section — incl. Project Settings — could be seen or clicked). */}
+      <div className="flex flex-wrap gap-2 justify-between items-center border-b border-border-standard pb-4">
+        <div className="flex gap-2 flex-wrap min-w-0" role="tablist" aria-label="Project settings sections">
           {PROJECT_SETTINGS_TABS.map((tab, index) => (
             <button
               key={tab.id}

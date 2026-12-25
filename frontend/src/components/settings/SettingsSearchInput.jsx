@@ -86,7 +86,7 @@ export function SettingsSearchInput({ onSelect }) {
           if (query.trim()) setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="p-2 bg-surface-container border border-border-standard rounded-sm text-xs outline-none focus:border-primary transition-colors text-on-surface placeholder:text-text-muted w-44"
+        className="p-2 bg-surface-container border border-border-standard rounded-sm text-xs outline-none focus:border-primary transition-colors text-on-surface placeholder:text-text-muted w-44 max-w-full"
       />
       {open && results.length > 0 && (
         <ul

@@ -1,0 +1,11 @@
+HOME w=240 ok=true {"found":true,"vis":true,"hittable":true,"x":81,"y":56,"w":103,"labeled":"⚙️Settings"}
+SETTINGS w=240 ok=true hash=#/settings hasSeparate=true projTab={"label":"📂Project Settings","vis":true,"hittable":true,"x":24,"y":317,"w":175} search={"x":24,"y":557,"w":176,"r":200}
+HOME w=320 ok=true {"found":true,"vis":true,"hittable":true,"x":20,"y":56,"w":103,"labeled":"⚙️Settings"}
+SETTINGS w=320 ok=true hash=#/settings hasSeparate=true projTab={"label":"📂Project Settings","vis":true,"hittable":true,"x":24,"y":271,"w":175} search={"x":24,"y":471,"w":176,"r":200}
+HOME w=390 ok=true {"found":true,"vis":true,"hittable":true,"x":8,"y":56,"w":103,"labeled":"⚙️Settings"}
+SETTINGS w=390 ok=true hash=#/settings hasSeparate=true projTab={"label":"📂Project Settings","vis":true,"hittable":true,"x":24,"y":223,"w":175} search={"x":24,"y":343,"w":176,"r":200}
+HOME w=768 ok=true {"found":true,"vis":true,"hittable":true,"x":355,"y":0,"w":103,"labeled":"⚙️Settings"}
+SETTINGS w=768 ok=true hash=#/settings hasSeparate=true projTab={"label":"📂Project Settings","vis":true,"hittable":true,"x":24,"y":121,"w":175} search={"x":24,"y":201,"w":176,"r":200}
+HOME w=1440 ok=true {"found":true,"vis":true,"hittable":true,"x":1027,"y":10,"w":103,"labeled":"⚙️Settings"}
+SETTINGS w=1440 ok=true hash=#/settings hasSeparate=true projTab={"label":"📂Project Settings","vis":true,"hittable":true,"x":24,"y":89,"w":175} search={"x":1240,"y":88,"w":176,"r":1416}
+TOTAL=10 FAILS=0

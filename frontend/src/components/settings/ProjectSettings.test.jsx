@@ -2322,3 +2322,21 @@ test('surfaces soft save warnings inline without failing the save', async () => 
   expect(panel).toHaveTextContent('not in the "pi" harness catalog');
   expect(screen.getByText('Saved ✓')).toBeInTheDocument();
 });
+
+test('tab bar row wraps so the search cannot cover the section tabs at narrow widths', async () => {
+  renderWithKainBain(<ProjectSettings />, {
+    projects,
+    activeProjectId: 'p1',
+    selectProject: vi.fn(),
+    updateProjectInState: vi.fn(),
+  });
+  // Regression (stage83): the tabs+search row was flex-nowrap, so at ~240px
+  // the fixed-width search input painted over the tab column — no settings
+  // section (incl. Project Settings / Separate Docs Repository) was visible
+  // or clickable. The row and the tablist must both allow wrapping/shrink.
+  const tablist = await screen.findByRole('tablist', { name: 'Project settings sections' });
+  expect(tablist).toHaveClass('min-w-0');
+  const row = tablist.parentElement;
+  expect(row).toHaveClass('flex-wrap');
+  await screen.findByLabelText('Search settings');
+});
